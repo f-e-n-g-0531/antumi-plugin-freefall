@@ -16,6 +16,7 @@ if (manifest.entry.main !== 'main.mjs') throw new Error('Expected main.mjs entry
 const dist = path.join(root, 'dist')
 const artifact = path.join(dist, 'plugin')
 await mkdir(artifact, { recursive: true })
+await mkdir(path.join(artifact, 'page'), { recursive: true })
 await build({
   entryPoints: [path.join(root, 'src/main.ts'), path.join(root, 'src/mcp.ts')],
   outdir: artifact,
@@ -28,6 +29,15 @@ await build({
   format: 'esm',
   target: 'node22',
 })
+await build({
+  entryPoints: [path.join(root, 'src/page/page.ts')],
+  outfile: path.join(artifact, 'page', 'page.js'),
+  bundle: true,
+  format: 'iife',
+  target: 'es2022',
+})
+await copyFile(path.join(root, 'src', 'page', 'index.html'), path.join(artifact, 'page', 'index.html'))
+await copyFile(path.join(root, 'src', 'page', 'page.css'), path.join(artifact, 'page', 'page.css'))
 const metadata = JSON.stringify(manifest, null, 2) + '\n'
 await writeFile(path.join(artifact, 'manifest.json'), metadata)
 await copyFile(path.join(root, 'src', 'driver.py'), path.join(artifact, 'driver.py'))
@@ -40,6 +50,9 @@ const archive = zipSync({
   'driver.py': new Uint8Array(await readFile(path.join(artifact, 'driver.py'))),
   'adapter.py': new Uint8Array(await readFile(path.join(artifact, 'adapter.py'))),
   'config.example.toml': new Uint8Array(await readFile(path.join(artifact, 'config.example.toml'))),
+  'page/index.html': new Uint8Array(await readFile(path.join(artifact, 'page', 'index.html'))),
+  'page/page.css': new Uint8Array(await readFile(path.join(artifact, 'page', 'page.css'))),
+  'page/page.js': new Uint8Array(await readFile(path.join(artifact, 'page', 'page.js'))),
 })
 const name = `${pkg.name}-${pkg.version}.zip`
 await writeFile(path.join(dist, name), archive)

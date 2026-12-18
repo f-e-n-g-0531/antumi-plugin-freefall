@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Freefall</title>
+  <link rel="stylesheet" href="page.css" />
+  <script defer src="page.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Freefall 桌面控制</h1>
+    <p class="desc">这些配置保存在 Antumi 插件数据里，插件命令会优先使用。submit 单应用任务还需要本机 Freefall Windows x64 0.3.0。</p>
+    <div class="field">
+      <label for="freefallExe">freefall 可执行文件或安装目录</label>
+      <input id="freefallExe" class="mono" spellcheck="false" placeholder="留空自动查找 Scoop / Program Files" />
+      <p class="hint">仅 submit 单应用任务使用。例：D:\Programs\Scoop\apps\freefall\current</p>
+    </div>
+    <div class="field">
+      <label for="freefallConfig">适配器配置文件路径</label>
+      <input id="freefallConfig" class="mono" spellcheck="false" placeholder="留空用 ~/.config/freefall/config.toml" />
+      <p class="hint">submit 任务的 provider / 端点 / 校验表配置。示例见插件包 config.example.toml。</p>
+    </div>
+    <div class="field">
+      <label for="freefallEndpoint">模型服务端点</label>
+      <input id="freefallEndpoint" class="mono" spellcheck="false" placeholder="https://your-endpoint.example.com" />
+      <p class="hint">https 地址，需与配置文件里的 endpoint 一致。示例仅为格式演示。</p>
+    </div>
+    <div class="actions">
+      <button id="save">保存</button>
+      <button id="test" class="secondary">测试连接</button>
+      <span id="msg" class="msg"></span>
+    </div>
+  </main>
+</body>
+</html>

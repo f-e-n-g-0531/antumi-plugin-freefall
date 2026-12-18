@@ -1,6 +1,6 @@
 {
   "name": "antumi-plugin-freefall",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -8,7 +8,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.page.json --noEmit",
     "build": "node scripts/build.mjs",
     "check": "npm run typecheck && npm run build",
     "test:control": "node scripts/control-test.mjs"
