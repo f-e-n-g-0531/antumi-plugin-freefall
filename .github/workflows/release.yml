@@ -31,6 +31,7 @@ jobs:
       - name: Hash the plugin zip
         shell: bash
         run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
           ZIP="dist/antumi-plugin-freefall-$PKG_VERSION.zip"
           if [ ! -f "$ZIP" ]; then
             echo "missing built zip: $ZIP" >&2
