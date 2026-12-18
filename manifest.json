@@ -1,6 +1,6 @@
 {
   "id": "freefall.desktop",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "name": "Freefall 桌面控制",
   "description": "面向助手的桌面控制插件。Windows：单应用后台任务、长驻 live/drive 会话（真实鼠标键盘）、窗口枚举、屏幕截图；macOS：live/drive 会话。需要 Freefall 0.3.0（已在 Windows x64 验证），其他版本会拒绝启动。",
   "translations": {
@@ -166,6 +166,15 @@
         "translations": {
           "en": {
             "title": "Observe live session"
+          }
+        }
+      },
+      {
+        "id": "liveFrame",
+        "title": "获取 live 会话画面图像",
+        "translations": {
+          "en": {
+            "title": "Get live session frame image"
           }
         }
       },

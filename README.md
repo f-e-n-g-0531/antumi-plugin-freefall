@@ -15,9 +15,11 @@
   - liveAct：批量发送命令行（move/click/drag/scroll/type/press/wait/open 等，
     坐标为整虚拟屏截图像素，最长边 1280）。
   - liveMode：dry-run（模拟）/ background / drive（真实输入）切换。
-  - liveObserve：取最新帧与会话状态，验证上一步实际效果。
+  - liveObserve：取最新帧的元数据（模式、帧序号、JPEG 大小），不含图像。
+  - liveFrame：取最新帧的图像（MCP 图像内容块），看画面、找坐标、
+    验证上一步实际效果都用它；坐标就是这张图的像素（最长边 1280）。
   - liveStatus / liveStop：状态与停止（停止时释放按住的鼠标/按键）。
-- **capture**：整屏截图（辅助诊断）。
+- **capture**：整屏截图落盘（辅助诊断），返回文件路径与 live 坐标换算比例。
 
 ## 配置入口
 

@@ -1,6 +1,6 @@
 {
   "name": "antumi-plugin-freefall",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Antumi plugin: agent-driven Freefall desktop control (submit single-app tasks, live/drive sessions, window enumeration, capture)",
   "private": true,
   "type": "module",

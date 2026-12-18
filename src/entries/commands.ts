@@ -1,6 +1,7 @@
 import { PluginError } from '@antumi/plugin-sdk'
 import { listWindows } from '../windows.js'
 import { captureToDataDir } from '../backend/screenshot.js'
+import { captureSize } from '../windows.js'
 import { adapterFor, liveSession, notice } from './runtime.js'
 import { windowsSummary } from './format.js'
 
@@ -49,7 +50,8 @@ export const commands = {
       if (!lines.length) throw new PluginError('lines 必须是非空字符串数组')
       const mode = args?.params?.mode == null ? undefined : (String(args.params.mode) as 'dry-run' | 'background' | 'drive')
       const result = await liveSession().act(lines, mode)
-      return JSON.stringify(result)
+      const size = captureSize()
+      return JSON.stringify(size ? { ...result, screenshotSize: size, scaleHint: '截图宽 ' + Math.max(size.width, size.height) + ' 像素对应 live 坐标 1280' } : result)
     })
   },
   async liveMode(args: any) {
@@ -67,6 +69,18 @@ export const commands = {
         label: value?.label,
         frameSeq: value?.frame?.seq,
         jpegLength: typeof value?.jpeg === 'string' ? value.jpeg.length : 0,
+      })
+    })
+  },
+  async liveFrame() {
+    return notice(async () => {
+      const value: any = await liveSession().observe()
+      return JSON.stringify({
+        mode: value?.mode,
+        label: value?.label,
+        frameSeq: value?.frame?.seq,
+        jpegLength: typeof value?.jpeg === 'string' ? value.jpeg.length : 0,
+        note: '图像内容走 MCP 工具 liveFrame，命令通道只回元数据',
       })
     })
   },

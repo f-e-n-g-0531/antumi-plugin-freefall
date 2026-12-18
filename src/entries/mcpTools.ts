@@ -39,15 +39,26 @@ export function buildTools(server: McpServer, engines: Engines) {
     description: 'Start the long-lived Freefall drive session: local brain plus plugin drive client with real input. Reuse it for many act calls; do not restart per action.',
   }, async () => reply(await live.start()))
   server.registerTool('liveAct', {
-    description: 'Send command lines (move/click/drag/scroll/type/press/wait/open) in the current mode, default drive with real input. Coordinates are pixels of the captured virtual screen (max edge 1280). One call can batch several lines. Verify effects with liveObserve or screenshots before retrying.',
+    description: 'Send command lines (move/click/drag/scroll/type/press/wait/open) in the current mode, default drive with real input. Coordinates are pixels of the captured virtual screen (max edge 1280). One call can batch several lines. Verify effects with liveFrame (returns the image) before retrying.',
     inputSchema: {
       lines: z.array(z.string().trim().min(1).max(2000)).min(1).max(16),
       mode: z.enum(['dry-run', 'background', 'drive']).optional(),
     },
   }, async (args) => reply(await live.act(args.lines, args.mode)))
   server.registerTool('liveObserve', {
-    description: 'Get the newest screen frame (base64 JPEG) and session state from the live drive session. Use it to verify what the last act actually changed.',
+    description: 'Get live drive session state (mode, label, frame seq, jpeg length). Metadata only, no image bytes. Call liveFrame to actually look at the screen.',
   }, async () => reply(summarizeFrame(await live.observe())))
+  server.registerTool('liveFrame', {
+    description: 'Return the newest live drive screen frame as an image content block plus session metadata. Use after liveAct to verify what actually changed, or to locate UI coordinates before acting (coordinates are pixels of this frame, max edge 1280).',
+  }, async () => {
+    const value = await live.observe()
+    const jpeg = typeof value?.jpeg === 'string' ? value.jpeg : ''
+    const meta = summarizeFrame(value)
+    const content = jpeg
+      ? [{ type: 'image' as const, data: jpeg, mimeType: 'image/jpeg' }, { type: 'text' as const, text: JSON.stringify(meta) }]
+      : [{ type: 'text' as const, text: JSON.stringify({ ...meta, error: 'no frame yet' }) }]
+    return { content }
+  })
   server.registerTool('liveMode', {
     description: 'Switch the live drive session mode. dry-run simulates, background and drive inject input.',
     inputSchema: { mode: z.enum(['dry-run', 'background', 'drive']) },

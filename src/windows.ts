@@ -88,6 +88,8 @@ const CAPTURE_BODY = [
   'Write-Output ($b.Width.ToString() + "x" + $b.Height.ToString())',
 ].join('; ')
 
+let captureSizeCache: { width: number; height: number } | undefined
+
 export async function captureScreen(outPath: string): Promise<string> {
   if (process.platform !== 'win32')
     throw new Error('整屏截图命令当前仅支持 Windows（macOS 可用 liveObserve 获取屏幕画面）。')
@@ -99,5 +101,12 @@ export async function captureScreen(outPath: string): Promise<string> {
     ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
     { timeout: 20000, windowsHide: true },
   )
-  return res.stdout.trim()
+  const size = res.stdout.trim()
+  const m = /^(\d+)x(\d+)$/.exec(size)
+  if (m) captureSizeCache = { width: Number(m[1]), height: Number(m[2]) }
+  return size
+}
+
+export function captureSize(): { width: number; height: number } | undefined {
+  return captureSizeCache
 }
