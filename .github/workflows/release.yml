@@ -39,9 +39,9 @@ jobs:
           fi
           sha256sum "$ZIP" > "$ZIP.sha256"
           echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
-      - name: Create draft release and upload zip
+      - name: Create release and upload zip
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
           gh release upload "$GITHUB_REF_NAME" "$ZIP_PATH" "$ZIP_PATH.sha256"
