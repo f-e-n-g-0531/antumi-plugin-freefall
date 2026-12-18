@@ -1,3 +1,8 @@
+/**
+ * Sidebar Freefall setup page: three fields (exe/config/endpoint) with
+ * save and connection test. Values persist via the plugin backend page
+ * handlers in src/entries/pages.ts.
+ */
 import { connect } from '@antumi/plugin-sdk/page'
 
 type Saved = { freefallExe?: string; freefallConfig?: string; freefallEndpoint?: string }

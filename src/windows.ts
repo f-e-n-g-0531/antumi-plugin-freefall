@@ -1,3 +1,7 @@
+/**
+ * Windows-only helpers behind the listWindows and capture commands:
+ * Win32 window enumeration and PowerShell desktop capture.
+ */
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 const run = promisify(execFile)

@@ -1,3 +1,8 @@
+/**
+ * Antumi plugin entry. Declares the sidebar setup page and plugin commands;
+ * command/page implementations live in src/entries, engines in src/backend
+ * and the core modules. One process serves one host call.
+ */
 import { runPlugin } from '@antumi/plugin-sdk'
 import manifest from '../manifest.json' with { type: 'json' }
 import { commands } from './entries/commands.js'

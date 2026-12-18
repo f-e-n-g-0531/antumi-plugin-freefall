@@ -1,3 +1,7 @@
+/**
+ * MCP server entry (freefall_control). Tool registration lives in
+ * src/entries/mcpTools.ts; engines are per-process singletons here.
+ */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'

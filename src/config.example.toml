@@ -1,8 +1,9 @@
 # Freefall adapter config for the submit path (single-app background tasks).
-# Copy to ~/.config/freefall/config.toml or pass --config / set the plugin
-# setting freefallConfig to this file's path. Keep values in [adapter] in
-# sync with your approved service; the adapter refuses to run when the
-# Codex endpoints or the model do not match them.
+# Copy to ~/.config/freefall/config.toml, or point the plugin setting
+# freefallConfig (or the sidebar Freefall page field) at this file. The
+# [adapter] table pins the approved model service: endpoint, provider,
+# effort, decider and stt. The adapter refuses to run when the client's
+# configured endpoint or model does not match this table.
 
 provider = "openai-compatible:<model-name>"
 reasoning_effort = "high"

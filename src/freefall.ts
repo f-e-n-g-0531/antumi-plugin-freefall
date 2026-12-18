@@ -1,3 +1,8 @@
+/**
+ * Submit-path engine: wraps the bundled adapter.py as an MCP client and
+ * manages single-app background tasks. Windows only; configuration comes
+ * from src/config/store.ts via the entries layer.
+ */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { z } from 'zod'

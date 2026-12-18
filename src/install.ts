@@ -1,3 +1,4 @@
+/** Install detection and version gate shared by the submit and live paths. */
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync, readFileSync } from 'node:fs'

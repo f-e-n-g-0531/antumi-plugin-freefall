@@ -38,7 +38,7 @@
             "label": "freefall executable path"
           }
         },
-        "hint": "仅插件命令使用。填安装目录或可执行文件完整路径，默认自动查找 Scoop 或 Program Files。",
+        "hint": "submit 单应用任务用。填安装目录或可执行文件完整路径，留空自动查找 Scoop 或 Program Files。侧栏 Freefall 页面与这里任填一处，页面保存值优先生效。",
         "required": false,
         "mono": true
       },
@@ -51,7 +51,7 @@
             "label": "Adapter config path"
           }
         },
-        "hint": "submit 路径的 Freefall 配置（provider/端点/校验值）。留空用 ~/.config/freefall/config.toml。示例见插件包 config.example.toml。",
+        "hint": "submit 任务的适配器配置（provider/端点/校验表）。留空用 ~/.config/freefall/config.toml，示例见插件包 config.example.toml。live/drive 会话不需要。",
         "required": false,
         "mono": true
       },
@@ -64,7 +64,7 @@
             "label": "Model service endpoint"
           }
         },
-        "hint": "submit 路径访问的 https 端点，需与配置文件 endpoint 一致。例：https://your-endpoint.example.com",
+        "hint": "submit 任务访问的模型服务 https 端点，需与配置文件 endpoint 一致。live/drive 会话不需要。",
         "required": false,
         "mono": true
       }
@@ -117,11 +117,21 @@
       },
       {
         "id": "runTask",
-        "title": "提交单应用控制任务"
+        "title": "提交单应用控制任务",
+        "translations": {
+          "en": {
+            "title": "Submit single-app task"
+          }
+        }
       },
       {
         "id": "taskStatus",
-        "title": "查询本会话任务状态"
+        "title": "查询本会话任务状态",
+        "translations": {
+          "en": {
+            "title": "Task status"
+          }
+        }
       },
       {
         "id": "liveStart",

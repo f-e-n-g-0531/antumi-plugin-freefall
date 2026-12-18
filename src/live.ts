@@ -1,3 +1,7 @@
+/**
+ * Long-lived live/drive session: spawns driver.py inside Freefall's bundled
+ * Python and talks to its loopback control port. Works on Windows and macOS.
+ */
 import { spawn, type ChildProcess } from 'node:child_process'
 import net from 'node:net'
 import { existsSync } from 'node:fs'
