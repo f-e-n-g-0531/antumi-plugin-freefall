@@ -44,6 +44,8 @@ const ENUM_PS = [
 ].join('\n')
 
 export async function listWindows(): Promise<WindowInfo[]> {
+  if (process.platform !== 'win32')
+    throw new Error('窗口枚举当前仅支持 Windows（macOS 支持在计划中，可用 liveObserve 获取屏幕画面）。')
   const res = await run(
     'powershell.exe',
     [
@@ -83,6 +85,8 @@ const CAPTURE_BODY = [
 ].join('; ')
 
 export async function captureScreen(outPath: string): Promise<string> {
+  if (process.platform !== 'win32')
+    throw new Error('整屏截图命令当前仅支持 Windows（macOS 可用 liveObserve 获取屏幕画面）。')
   const safe = outPath.replace(/'/g, "''")
   const script = "$OutPath = '" + safe + "'\n" + CAPTURE_BODY
   const encoded = Buffer.from(script, 'utf16le').toString('base64')

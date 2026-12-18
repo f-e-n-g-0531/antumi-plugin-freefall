@@ -20,6 +20,13 @@ import asyncio, io, json, secrets, struct, sys, time
 
 sys.path.insert(0, sys.argv[1])  # Freefall brain python site-packages
 
+if sys.platform not in ("win32", "darwin"):
+    print(
+        json.dumps({"ready": False, "error": "unsupported platform: this plugin supports Windows and macOS; Freefall's Linux client ships no Python-side input backend"}),
+        flush=True,
+    )
+    sys.exit(2)
+
 from freefall.config import Config
 from freefall.server import Hub, ws_logger
 from freefall.server.__init__ import owner_proof, OWNER_APP_ROLE, OWNER_BRAIN_ROLE

@@ -30,7 +30,7 @@ server.registerTool(
   'submit',
   {
     description:
-      'Control one running Windows application with Freefall 0.3.0. Provide app process name and a bounded text task. Default dry-run. Use background for authorized clicks and typing. Sends target app windows, UI text and task to the configured model service. PID checks identity only. Poll status with returned id. Never retry a mutation without checking its effect.',
+      'Control one running Windows application with Freefall 0.3.0 (Windows only). Provide app process name and a bounded text task. Default dry-run. Use background for authorized clicks and typing. Sends target app windows, UI text and task to the configured model service. PID checks identity only. Poll status with returned id. Never retry a mutation without checking its effect.',
     inputSchema: taskSchema,
   },
   async (args) => reply(await desktop.submit(args)),

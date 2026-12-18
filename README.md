@@ -15,6 +15,11 @@
   - `liveStatus` / `liveStop`：状态与停止（停止时释放按住的鼠标/按键）。
 - **capture**：整屏截图（辅助诊断）。
 
+## 平台支持
+
+- **Windows x64**：完整支持（submit 单应用任务 + live/drive 长驻会话）。
+- **macOS**：支持 live/drive 长驻会话（Freefall 官方 Quartz 注入 + 截屏）。submit 单应用任务是 Windows 专属（freefall-windows.exe --private），macOS 上调用会报明确错误。窗口枚举与整屏截图命令目前是 Windows 实现，macOS 上会提示改用 liveObserve。
+- **Linux**：暂不支持。Freefall 的 Linux 客户端（AppImage）没有 brain 内置的 Python 输入后端，插件无法注入输入；调用任何启动命令会得到明确报错。
 ## 配置（submit 路径）
 
 适配器配置完全外部化，插件包只带示例 config.example.toml，不含任何真实端点或模型名：
