@@ -14,14 +14,16 @@ export function installation(exe?: string) {
   if (process.platform === 'linux') throw Error(LINUX_MESSAGE)
   const roots: string[] = []
   if (process.platform === 'win32') {
-    roots.push(
+    // Scoop roots: SCOOP and PATH shims point at the install root's apps/freefall/current.
+    const scoopBases = [
       process.env.SCOOP || '',
       path.join(os.homedir(), 'scoop'),
       ...(process.env.PATH || '')
         .split(';')
         .filter((p) => /[\\/]shims[\\/]?$/i.test(p))
         .map((p) => path.dirname(p)),
-    )
+    ].filter((p): p is string => !!p)
+    roots.push(...scoopBases.map((p) => path.join(p, 'apps', 'freefall', 'current')))
     roots.push(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Freefall'))
   } else {
     // macOS: app bundle layout, or a directory from the freefallExe setting.
