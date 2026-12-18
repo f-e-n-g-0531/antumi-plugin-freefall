@@ -2,11 +2,11 @@
   "id": "freefall.desktop",
   "version": "0.4.1",
   "name": "Freefall 桌面控制",
-  "description": "面向助手的 Windows 桌面控制：单应用后台任务、长驻 live/drive 会话（真实鼠标键盘）、窗口枚举与截图。已验证 Freefall Windows x64 0.3.0，依赖本机 antumi.py 适配器（submit 用）。其他版本暂停控制。",
+  "description": "面向助手的桌面控制：Windows 提供单应用后台任务、长驻 live/drive 会话（真实鼠标键盘）、窗口枚举与截图，macOS 支持 live/drive 会话。内置 submit 适配器，无需本机 antumi.py。已验证 Freefall Windows x64 0.3.0，其他版本暂停控制。",
   "translations": {
     "en": {
       "name": "Freefall desktop control",
-      "description": "Agent-driven Windows control: single-app background tasks plus a long-lived live/drive session with real mouse and keyboard. Requires Freefall Windows x64 0.3.0 and the local antumi.py adapter (for submit). Other versions are blocked."
+        "description": "Agent-driven desktop control: Windows gets single-app background tasks, a long-lived live/drive session with real mouse and keyboard, window enumeration and capture; macOS supports the live/drive session. Submit uses the built-in adapter, no local antumi.py needed. Verified on Freefall Windows x64 0.3.0; other versions are blocked."
     }
   },
   "engines": {
