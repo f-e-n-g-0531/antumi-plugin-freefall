@@ -1,6 +1,8 @@
 # antumi-plugin-freefall
 
-面向助手的 Freefall 桌面控制插件。Windows 提供完整能力，macOS 支持 live/drive 会话，Linux 明确拒绝。
+面向助手的 Freefall 桌面控制插件。Windows 提供完整能力（单应用后台任务、live/drive 长驻会话、
+窗口枚举、屏幕截图），macOS 支持 live/drive 会话，Linux 明确拒绝。需要 Freefall 0.3.0
+（已在 Windows x64 验证），其他版本会拒绝启动。
 
 ## 能力
 
