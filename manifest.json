@@ -1,0 +1,206 @@
+{
+  "id": "freefall.desktop",
+  "version": "0.4.0",
+  "name": "Freefall 桌面控制",
+  "description": "面向助手的 Windows 桌面控制：单应用后台任务、长驻 live/drive 会话（真实鼠标键盘）、窗口枚举与截图。已验证 Freefall Windows x64 0.3.0，依赖本机 antumi.py 适配器（submit 用）。其他版本暂停控制。",
+  "translations": {
+    "en": {
+      "name": "Freefall desktop control",
+      "description": "Agent-driven Windows control: single-app background tasks plus a long-lived live/drive session with real mouse and keyboard. Requires Freefall Windows x64 0.3.0 and the local antumi.py adapter (for submit). Other versions are blocked."
+    }
+  },
+  "engines": {
+    "antumi": ">=0.23.3-beta.3 <1.0.0"
+  },
+  "contributes": {
+    "settings": [
+      {
+        "key": "freefallExe",
+        "type": "text",
+        "label": "freefall 可执行文件路径",
+        "translations": {
+          "en": {
+            "label": "freefall executable path"
+          }
+        },
+        "hint": "仅插件命令使用。填安装目录或可执行文件完整路径，默认自动查找 Scoop 或 Program Files。",
+        "required": false,
+        "mono": true
+      },
+      {
+        "key": "freefallConfig",
+        "type": "text",
+        "label": "适配器配置文件路径",
+        "translations": {
+          "en": {
+            "label": "Adapter config path"
+          }
+        },
+        "hint": "submit 路径的 Freefall 配置（provider/端点/校验值）。留空用 ~/.config/freefall/config.toml。示例见插件包 config.example.toml。",
+        "required": false,
+        "mono": true
+      },
+      {
+        "key": "freefallEndpoint",
+        "type": "url",
+        "label": "模型服务端点",
+        "translations": {
+          "en": {
+            "label": "Model service endpoint"
+          }
+        },
+        "hint": "submit 路径访问的 https 端点，需与配置文件 endpoint 一致。例：https://your-endpoint.example.com",
+        "required": false,
+        "mono": true
+      }
+    ],
+    "commands": [
+      {
+        "id": "listWindows",
+        "title": "列出窗口与进程",
+        "translations": {
+          "en": {
+            "title": "List capturable windows"
+          }
+        }
+      },
+      {
+        "id": "listTasks",
+        "title": "查看 freefall 任务",
+        "translations": {
+          "en": {
+            "title": "Show freefall tasks"
+          }
+        }
+      },
+      {
+        "id": "capture",
+        "title": "截取整个桌面（辅助诊断）",
+        "translations": {
+          "en": {
+            "title": "Capture screen"
+          }
+        }
+      },
+      {
+        "id": "startFreefall",
+        "title": "启动 freefall 适配器",
+        "translations": {
+          "en": {
+            "title": "Start freefall"
+          }
+        }
+      },
+      {
+        "id": "stopFreefall",
+        "title": "停止 freefall 适配器",
+        "translations": {
+          "en": {
+            "title": "Stop freefall"
+          }
+        }
+      },
+      {
+        "id": "runTask",
+        "title": "提交单应用控制任务"
+      },
+      {
+        "id": "taskStatus",
+        "title": "查询本会话任务状态"
+      },
+      {
+        "id": "liveStart",
+        "title": "启动 live/drive 长驻会话",
+        "translations": {
+          "en": {
+            "title": "Start live drive session"
+          }
+        }
+      },
+      {
+        "id": "liveAct",
+        "title": "live 会话执行控制指令",
+        "translations": {
+          "en": {
+            "title": "Send live drive commands"
+          }
+        }
+      },
+      {
+        "id": "liveMode",
+        "title": "切换 live 会话模式",
+        "translations": {
+          "en": {
+            "title": "Switch live session mode"
+          }
+        }
+      },
+      {
+        "id": "liveObserve",
+        "title": "查看 live 会话画面状态",
+        "translations": {
+          "en": {
+            "title": "Observe live session"
+          }
+        }
+      },
+      {
+        "id": "liveStatus",
+        "title": "查看 live 会话状态",
+        "translations": {
+          "en": {
+            "title": "Live session status"
+          }
+        }
+      },
+      {
+        "id": "liveStop",
+        "title": "停止 live 会话",
+        "translations": {
+          "en": {
+            "title": "Stop live session"
+          }
+        }
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "freefall_control",
+        "main": "mcp.mjs"
+      }
+    ]
+  },
+  "entry": {
+    "runtime": "node",
+    "main": "main.mjs"
+  },
+  "access": {
+    "antumi": [],
+    "network": [],
+    "files": [
+      {
+        "path": "~/.config/freefall",
+        "mode": "read"
+      },
+      {
+        "path": "~/.codex/config.toml",
+        "mode": "read"
+      },
+      {
+        "path": "~/.codex/auth.json",
+        "mode": "read"
+      },
+      {
+        "path": "Freefall/brain/python/Lib/site-packages/freefall/**",
+        "mode": "read"
+      }
+    ],
+    "processes": [
+      "powershell.exe",
+      "python.exe",
+      "freefall-windows.exe"
+    ],
+    "networkFromSettings": true
+  },
+  "env": []
+}

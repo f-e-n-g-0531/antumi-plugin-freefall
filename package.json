@@ -1,0 +1,27 @@
+{
+  "name": "antumi-plugin-freefall",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "check": "npm run typecheck && npm run build",
+    "test:control": "node scripts/control-test.mjs"
+  },
+  "dependencies": {
+    "@antumi/plugin-sdk": "^0.14.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.2",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.2",
+    "typescript": "7.0.2"
+  }
+}

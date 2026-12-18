@@ -1,0 +1,47 @@
+import { readFile, mkdir, writeFile, copyFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import { build } from 'esbuild'
+import { zipSync, strToU8 } from 'fflate'
+import { PluginManifest } from '@antumi/plugin-sdk'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const manifest = PluginManifest.parse(
+  JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8')),
+)
+const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
+if (pkg.version !== manifest.version)
+  throw new Error('package.json and manifest.json versions must match')
+if (manifest.entry.main !== 'main.mjs') throw new Error('Expected main.mjs entry')
+const dist = path.join(root, 'dist')
+const artifact = path.join(dist, 'plugin')
+await mkdir(artifact, { recursive: true })
+await build({
+  entryPoints: [path.join(root, 'src/main.ts'), path.join(root, 'src/mcp.ts')],
+  outdir: artifact,
+  outExtension: { '.js': '.mjs' },
+  banner: {
+    js: "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);",
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+const metadata = JSON.stringify(manifest, null, 2) + '\n'
+await writeFile(path.join(artifact, 'manifest.json'), metadata)
+await copyFile(path.join(root, 'src', 'driver.py'), path.join(artifact, 'driver.py'))
+await copyFile(path.join(root, 'src', 'adapter.py'), path.join(artifact, 'adapter.py'))
+await copyFile(path.join(root, 'src', 'config.example.toml'), path.join(artifact, 'config.example.toml'))
+const archive = zipSync({
+  'mcp.mjs': new Uint8Array(await readFile(path.join(artifact, 'mcp.mjs'))),
+  'manifest.json': strToU8(metadata),
+  'main.mjs': new Uint8Array(await readFile(path.join(artifact, 'main.mjs'))),
+  'driver.py': new Uint8Array(await readFile(path.join(artifact, 'driver.py'))),
+  'adapter.py': new Uint8Array(await readFile(path.join(artifact, 'adapter.py'))),
+  'config.example.toml': new Uint8Array(await readFile(path.join(artifact, 'config.example.toml'))),
+})
+const name = `${pkg.name}-${pkg.version}.zip`
+await writeFile(path.join(dist, name), archive)
+process.stdout.write(`Built dist/${name}\n`)
+
