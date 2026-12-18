@@ -61,8 +61,7 @@
   computer.command.results、Drive 需要 owner 或 drive_allowed。
 - Freefall 升级后：若上述协议未变，只需放宽 src/install.ts 里的版本检查并回归测试；
   若变了，先更新 src/driver.py 再发版。
-- submit 路径使用插件内置适配器 adapter.py（0.4.0 起不依赖本机
-  ~/.config/freefall/antumi.py，存在旧文件时作为兜底）；模型端点由配置决定。
+- submit 路径使用插件内置适配器，模型端点由配置决定；
   live/drive 路径不依赖模型与网络。
 
 ## 代码结构
