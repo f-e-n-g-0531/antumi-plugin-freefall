@@ -97,3 +97,20 @@
     node scripts/verify-adapter.mjs  # submit 适配器连接回归
     node scripts/verify-live.mjs     # live/drive 端到端（真实移动鼠标）
     node scripts/verify-pages.mjs    # 侧栏设置页协议回归（无需 UI）
+
+## 发布
+
+正式版本走 GitHub Actions：
+
+1. 把 package.json 与 manifest.json 的版本一起升到新值，提交并推送。
+2. 推送匹配版本的标签，例如 v0.4.1 对应 0.4.1：
+
+       git tag v0.4.1
+       git push origin v0.4.1
+
+3. Release 工作流在 ubuntu-latest 上 npm ci + npm run check，校验标签与版本一致，
+   生成 SHA-256，创建一份**草稿 Release** 并上传插件 ZIP 与 .sha256。
+4. 到 GitHub Releases 里检查草稿内容后手动发布。Antumi 只把正式 Release 当作安装源
+   （跳过草稿与预发布），发布草稿这一步是刻意留的人工确认。
+
+日常 CI（ci.yml）在 push 到 main 和 PR 时只跑 npm ci + npm run check，不发布任何东西。

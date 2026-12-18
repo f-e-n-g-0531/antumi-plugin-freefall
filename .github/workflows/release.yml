@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Verify tag matches package version
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "tag v$TAG_VERSION does not match package.json version $PKG_VERSION" >&2
+            exit 1
+          fi
+      - name: Hash the plugin zip
+        shell: bash
+        run: |
+          ZIP="dist/antumi-plugin-freefall-$PKG_VERSION.zip"
+          if [ ! -f "$ZIP" ]; then
+            echo "missing built zip: $ZIP" >&2
+            exit 1
+          fi
+          sha256sum "$ZIP" > "$ZIP.sha256"
+          echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
+      - name: Create draft release and upload zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "$ZIP_PATH" "$ZIP_PATH.sha256"
