@@ -62,9 +62,8 @@ export class Desktop {
       args: ['-I', '-B', bridge, 'mcp'],
       stderr: 'pipe',
       env: {
-        ...process.env,
-        ...(this.config ? { FREEFALL_ADAPTER_CONFIG: this.config } : {}),
-        ...(this.endpoint ? { FREEFALL_ADAPTER_ENDPOINT: this.endpoint } : {}),
+        FREEFALL_ADAPTER_CONFIG: this.config || process.env.FREEFALL_ADAPTER_CONFIG || '',
+        FREEFALL_ADAPTER_ENDPOINT: this.endpoint || process.env.FREEFALL_ADAPTER_ENDPOINT || '',
       },
     })
     transport.stderr?.on('data', () => {})

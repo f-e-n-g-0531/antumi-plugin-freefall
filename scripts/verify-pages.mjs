@@ -51,7 +51,7 @@ const scenarios = [
 ]
 
 async function verify(scenario) {
-  const child = spawn(process.execPath, ['dist/plugin/main.mjs'], { env, stdio: ['pipe', 'pipe', 'inherit'] })
+  const child = spawn(process.execPath, ['--disallow-code-generation-from-strings', 'dist/plugin/main.mjs'], { env, stdio: ['pipe', 'pipe', 'inherit'] })
   const rl = createInterface({ input: child.stdout })
   const send = (message) => child.stdin.write(JSON.stringify(message) + String.fromCharCode(10))
   const waitAnswer = (id, label) =>

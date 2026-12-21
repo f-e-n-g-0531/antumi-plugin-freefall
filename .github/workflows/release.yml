@@ -28,6 +28,7 @@ jobs:
             echo "tag v$TAG_VERSION does not match package.json version $PKG_VERSION" >&2
             exit 1
           fi
+      - uses: ./.github/actions/market-scan
       - name: Hash the plugin zip
         shell: bash
         run: |

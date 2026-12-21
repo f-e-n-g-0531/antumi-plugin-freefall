@@ -3,6 +3,7 @@
  * command/page implementations live in src/entries, engines in src/backend
  * and the core modules. One process serves one host call.
  */
+import './backend/mcpDependencies.js'
 import { runPlugin } from '@antumi/plugin-sdk'
 import manifest from '../manifest.json' with { type: 'json' }
 import { commands } from './entries/commands.js'

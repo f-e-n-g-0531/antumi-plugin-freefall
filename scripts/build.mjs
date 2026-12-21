@@ -21,13 +21,19 @@ await build({
   entryPoints: [path.join(root, 'src/main.ts'), path.join(root, 'src/mcp.ts')],
   outdir: artifact,
   outExtension: { '.js': '.mjs' },
-  banner: {
-    js: "import {createRequire} from 'node:module'; const require=createRequire(import.meta.url);",
-  },
   bundle: true,
   platform: 'node',
   format: 'esm',
   target: 'node22',
+  plugins: [{
+    name: 'mcp-local-runtime',
+    setup(builder) {
+      builder.onResolve({ filter: /^(\.\.\/validation\/ajv-provider\.js|cross-spawn)$/ }, ({ importer }) => {
+        if (!importer.split(path.sep).join('/').includes('/@modelcontextprotocol/sdk/dist/esm/')) return
+        return { path: path.join(root, 'src/backend/mcpDependencies.ts') }
+      })
+    },
+  }],
 })
 await build({
   entryPoints: [path.join(root, 'src/page/page.ts')],

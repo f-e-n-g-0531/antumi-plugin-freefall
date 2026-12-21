@@ -11,12 +11,12 @@ Quartz on macOS):
    screen coordinates on any DPI.
 3. computer.commands lines are parsed with Freefall's parser, injected via
    plan_events + the live backend and answered as computer.command.results.
-4. A loopback control port (line JSON, token check) lets the Node plugin call
-   Session.call ops such as act/observe/set_mode/stop.
+4. Private stdin/stdout pipes carry Node requests and responses by ID.
+   Freefall's internal session still authenticates with the owner token.
 
 Linux is not supported: Freefall ships no live input backend for it.
 """
-import asyncio, io, json, secrets, struct, sys, time
+import asyncio, io, json, os, secrets, struct, sys, time
 from threading import Thread
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -30,6 +30,8 @@ if sys.platform not in ("win32", "darwin"):
         flush=True,
     )
     sys.exit(2)
+
+CONTROL_OUT, sys.stdout = sys.stdout, sys.stderr
 
 from freefall.config import Config
 from freefall.server import Hub, ws_logger
@@ -469,45 +471,64 @@ async def handle(op, **args):
     return DRIVER.media.start(geometry, **args)
 
 
-async def control(reader, writer):
-    peer = writer.get_extra_info("peername")
-    if peer is None or peer[0] != "127.0.0.1":
-        writer.close()
-        return
+def send_reply(**reply):
+    # Only the asyncio thread writes replies. Keep library output off the wire.
+    print(json.dumps(reply, ensure_ascii=True), file=CONTROL_OUT, flush=True)
+
+
+async def control(line):
+    request_id = None
     try:
-        line = await asyncio.wait_for(reader.readline(), 5)
         req = json.loads(line)
-        presented = req.pop("token", None)
-        if presented != DRIVER.token:
-            raise PermissionError("bad token")
-        if DRIVER.session is None:
-            raise RuntimeError("drive session is not up yet")
+        request_id = req.pop("id")
+        if not DRIVER.running or DRIVER.session is None:
+            raise RuntimeError("drive session is not up")
         result = {"value": await handle(**req)}
     except Exception as exc:
         result = {"error": str(exc)[:300]}
     try:
-        writer.write(json.dumps(result).encode() + b"\n")
-        await writer.drain()
-    finally:
-        writer.close()
+        send_reply(id=request_id, **result)
+    except OSError:
+        DRIVER.running = False
 
 
-def watch_parent():
-    # A crashed MCP host closes the pipe without sending shutdown.
+def read_commands(loop, dispatch):
+    # A dedicated reader works with anonymous pipes on both Windows and macOS.
+    # Use raw reads so interpreter shutdown never waits for a stdin buffer lock.
+    pending = bytearray()
     try:
-        sys.stdin.buffer.read(1)
+        while DRIVER.running:
+            chunk = os.read(sys.stdin.fileno(), 65536)
+            if not chunk:
+                break
+            pending.extend(chunk)
+            while b"\n" in pending:
+                end = pending.index(b"\n")
+                if end > 256 * 1024:
+                    return
+                loop.call_soon_threadsafe(dispatch, bytes(pending[:end]))
+                del pending[:end + 1]
+            if len(pending) > 256 * 1024:
+                break
     finally:
+        # EOF includes an unexpected parent exit. Stop accepting real input.
         DRIVER.running = False
 
 
 async def main():
-    Thread(target=watch_parent, daemon=True).start()
+    requests = set()
+
+    def dispatch(line):
+        if DRIVER.running:
+            request = asyncio.create_task(control(line))
+            requests.add(request)
+            request.add_done_callback(requests.discard)
+
+    Thread(target=read_commands, args=(asyncio.get_running_loop(), dispatch), daemon=True).start()
     server = await websockets.serve(
         DRIVER.hub.websocket, "127.0.0.1", 0, max_size=8 << 20, origins=[None], logger=ws_logger()
     )
     port = server.sockets[0].getsockname()[1]
-    control_port = await asyncio.start_server(control, "127.0.0.1", 0, limit=256 * 1024)
-    cport = control_port.sockets[0].getsockname()[1]
     task = asyncio.create_task(client("ws://127.0.0.1:%d/v1/session" % port))
     try:
         while DRIVER.running and not task.done() and (not DRIVER.session or not DRIVER.session.ring.newest()):
@@ -517,12 +538,16 @@ async def main():
         if task.done():
             await task
             return
-        print(json.dumps({"ready": True, "control": cport, "token": DRIVER.token}), flush=True)
+        send_reply(id=0, value=True)
         while not task.done() and DRIVER.running:
             await asyncio.sleep(0.1)
         if task.done():
             await task
     finally:
+        DRIVER.running = False
+        for request in requests:
+            request.cancel()
+        await asyncio.gather(*requests, return_exceptions=True)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         DRIVER.media.stop()
@@ -530,8 +555,6 @@ async def main():
         SCREEN.worker.shutdown(wait=True)
         server.close()
         await server.wait_closed()
-        control_port.close()
-        await control_port.wait_closed()
 
 
 asyncio.run(main())

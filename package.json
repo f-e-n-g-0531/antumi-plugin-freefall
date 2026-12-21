@@ -1,6 +1,6 @@
 {
   "name": "antumi-plugin-freefall",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Persistent Freefall desktop control for Antumi with multi-display keyboard and mouse input, Windows focus checks and background tasks",
   "private": true,
   "type": "module",
@@ -14,6 +14,7 @@
     "check": "npm run typecheck && npm run build",
     "test:control": "node scripts/control-test.mjs",
     "test:live": "node scripts/verify-live.mjs",
+    "test:market": "node scripts/verify-market.mjs",
     "test:drive": "node scripts/control-test.mjs --live",
     "test:windows": "node scripts/control-test.mjs --pair",
     "test:displays": "node scripts/control-test.mjs --pair --secondary",

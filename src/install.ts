@@ -25,7 +25,7 @@ export function installation(exe?: string) {
         .map((p) => path.dirname(p)),
     ].filter((p): p is string => !!p)
     roots.push(...scoopBases.map((p) => path.join(p, 'apps', 'freefall', 'current')))
-    roots.push(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Freefall'))
+    roots.push(path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Freefall'))
   } else {
     // macOS: app bundle layout, or a directory from the freefallExe setting.
     roots.push('/Applications/Freefall.app/Contents', process.env.FREEFALL_HOME || '')

@@ -9,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const entry = path.join(here, '..', 'dist', 'plugin', 'mcp.mjs');
 const transport = new StdioClientTransport({
   command: 'node',
-  args: [entry],
+  args: ['--disallow-code-generation-from-strings', entry],
   stderr: 'pipe',
 });
 transport.stderr?.on('data', (d) => process.stderr.write('[mcp] ' + d));
@@ -24,6 +24,15 @@ const call = async (name, args = {}) => {
 }
 try {
   await Promise.all([call('liveStart'), call('liveStart')])
+  const status = await call('liveStatus')
+  assert.equal(status.running, true)
+  assert.ok(!('controlPort' in status))
+  const [large, info, recording] = await Promise.all([
+    client.callTool({name:'liveFrame', arguments:{}}), call('liveObserve'), call('liveRecording'),
+  ])
+  assert.equal(large.content[0].mimeType, 'image/jpeg')
+  assert.ok(info.frameSeq > 0)
+  assert.equal(recording.state, 'idle')
   const first = await call('liveObserve')
   assert.ok(first.frameSeq > 0 && first.geometry.frameWidth > 0)
   const monitors = await call('liveDisplay')

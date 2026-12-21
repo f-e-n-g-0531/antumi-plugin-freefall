@@ -1,0 +1,16 @@
+name: Scan Freefall release ZIP
+description: Check the built ZIP against the official Antumi market rules and listing format
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: flyhero/antumi-plugins
+        ref: c33c128d04ddbc462c6cdb43befd1f4d9a7d9eca
+        path: dist/antumi-plugins
+        persist-credentials: false
+    - shell: bash
+      working-directory: dist/antumi-plugins
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - shell: bash
+      run: npm run test:market

@@ -7,7 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const entry = path.join(here, '..', 'dist', 'plugin', 'mcp.mjs');
 const transport = new StdioClientTransport({
   command: 'node',
-  args: [entry],
+  args: ['--disallow-code-generation-from-strings', entry],
   stderr: 'pipe',
 });
 const client = new Client({ name: 'verify-adapter', version: '0.0.1' });

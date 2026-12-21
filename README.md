@@ -70,8 +70,8 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
   computer.command.results、Drive 需要 owner 或 drive_allowed。
 - Freefall 升级后：若上述协议未变，只需放宽 src/install.ts 里的版本检查并回归测试；
   若变了，先更新 src/driver.py 再发版。
-- submit 路径使用插件内置适配器，模型端点由配置决定；
-  live/drive 路径不依赖模型与网络。
+- submit 路径使用插件内置适配器，模型端点由配置决定。
+- 从 0.5.2 起，Node 通过子进程的标准输入输出控制常驻驱动。liveStatus 不再返回 controlPort。Freefall 内部仍使用带身份验证的本机回环 WebSocket，连续控制无需外部模型服务。
 
 ## 代码结构
 
@@ -86,6 +86,8 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
         format.ts       窗口列表的文本摘要
       backend/          桌面控制核心（无 UI 概念）
         desktop.ts      submit 引擎构建与连接测试
+        driverPipe.ts   常驻控制管道、请求编号和超时处理
+        mcpDependencies.ts  本地 Zod 校验与原生子进程启动
         screenshot.ts   整屏截图落盘
       config/
         store.ts        配置读取、校验和保存
@@ -117,6 +119,23 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
     npm run test:drive               # Windows 独立测试窗口，真实键鼠输入和拒绝确认后的恢复
     node scripts/verify-pages.mjs    # 插件设置页协议回归（无需 UI）
 
+## 市场扫描
+
+构建完成后，用 [Antumi 插件市场仓库](https://github.com/flyhero/antumi-plugins) 的扫描器和索引生成器检查本地 ZIP。下面的命令在插件仓库根目录执行，首次使用时下载市场仓库。CI 固定的上游提交见 `.github/actions/market-scan/action.yml`。
+
+    git clone https://github.com/flyhero/antumi-plugins.git dist/antumi-plugins
+    npm ci --prefix dist/antumi-plugins --ignore-scripts
+    npm run test:market
+
+已有市场仓库并安装了依赖时可用 `npm run test:market -- <仓库目录>`。报告保存在 `dist/scan.md` 和 `dist/scan.json`。检查仅在本地生成候选索引条目。阻断项、索引校验失败或新增复核项都会阻止发布。
+
+规则集 8 对 0.5.2 有五条复核提示，首次上架仍由市场维护者审核。
+
+- 设置页只加载包内 `page/page.js`。页面调用的 `getSettings`、`saveSettings` 和 `testConnection` 在 `src/entries/pages.ts` 中实现，分别读取配置、保存配置和测试本地适配器。
+- MCP SDK 的工具命名警告包含 GitHub 规范链接。该处只输出提示。
+
+安装查找使用 SCOOP、PATH、PROGRAMFILES、FREEFALL_HOME。设置页未指定路径或端点时，后台适配器可读取 FREEFALL_ADAPTER_CONFIG 和 FREEFALL_ADAPTER_ENDPOINT。插件仅声明变量名，部署值保留在包外。
+
 ## 发布
 
 正式版本走 GitHub Actions：
@@ -127,8 +146,6 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
        git tag v0.4.1
        git push origin v0.4.1
 
-3. Release 工作流在 ubuntu-latest 上 npm ci + npm run check，校验标签与版本一致，
-   生成 SHA-256，创建正式 Release 并上传插件 ZIP 与 .sha256。检查通过后直接发布，
-   无需人工确认；Antumi 只把正式 Release 当作安装源（跳过草稿与预发布）。
+3. Release 工作流在 ubuntu-latest 上构建，校验标签、版本和市场扫描结果，然后生成 SHA-256，创建正式 Release 并上传插件 ZIP 与 .sha256。
 
-日常 CI（ci.yml）在 push 到 main 和 PR 时只跑 npm ci + npm run check，不发布任何东西。
+日常 CI 在推送到 main 和提交 PR 时执行构建、设置页测试和市场扫描。发布由版本标签触发。
