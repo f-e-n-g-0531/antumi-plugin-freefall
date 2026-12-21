@@ -1,5 +1,5 @@
 /**
- * Sidebar Freefall setup page: three fields (exe/config/endpoint) with
+ * Freefall plugin settings: three fields (exe/config/endpoint) with
  * save and connection test. Values persist via the plugin backend page
  * handlers in src/entries/pages.ts.
  */

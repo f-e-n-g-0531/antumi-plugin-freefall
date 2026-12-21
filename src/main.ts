@@ -1,5 +1,5 @@
 /**
- * Antumi plugin entry. Declares the sidebar setup page and plugin commands;
+ * Antumi plugin entry. Declares the settings page and plugin commands;
  * command/page implementations live in src/entries, engines in src/backend
  * and the core modules. One process serves one host call.
  */

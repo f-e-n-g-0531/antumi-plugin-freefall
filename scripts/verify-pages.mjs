@@ -6,6 +6,19 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { unzipSync, strFromU8 } from 'fflate'
+import pkg from '../package.json' with { type: 'json' }
+
+// Check the packaged manifest, since the SDK normalizes it during build.
+const archive = unzipSync(await readFile(`dist/${pkg.name}-${pkg.version}.zip`))
+const { contributes } = JSON.parse(strFromU8(archive['manifest.json']))
+assert.deepEqual(contributes.pages.map(p => [p.id, p.placement]), [['freefall-setup', 'settings']])
+assert.equal(contributes.settings?.length ?? 0, 0, 'Avoid a second form in the settings dialog')
+const html = strFromU8(archive[contributes.pages[0].entry])
+for (const key of ['freefallExe', 'freefallConfig', 'freefallEndpoint', 'save', 'test']) {
+  assert.equal(html.split(`id="${key}"`).length, 2, key)
+}
+console.log('Packaged settings page OK, no sidebar entry')
 
 // Simulates the Antumi host speaking the plugin protocol to dist/plugin/main.mjs:
 // one handshake + one page call per process, host storage served in-memory.
@@ -17,13 +30,13 @@ const config = path.join(home,'config.toml')
 const scenarios = [
   {
     id: 'save',
-    params: { freefallEndpoint: 'https://example.invalid', freefallExe: missing },
-    ctx: { settings: {freefallConfig:config}, secrets: {}, locale: 'zh-CN', dataDir: home },
+    params: { freefallEndpoint: 'https://example.invalid', freefallExe: missing, freefallConfig: config },
+    ctx: { settings: {}, secrets: {}, locale: 'zh-CN', dataDir: home },
   },
   {
     id: 'load',
     params: {},
-    ctx: { settings: { freefallExe: 'from-settings-path', freefallConfig:config }, secrets: {}, locale: 'zh-CN', dataDir: home },
+    ctx: { settings: {}, secrets: {}, locale: 'zh-CN', dataDir: home },
   },
   {
     id: 'reject-http-endpoint',
@@ -94,7 +107,7 @@ async function verify(scenario) {
   console.log(scenario.id, 'OK')
   } finally { child.kill() }
 }
-const expected = {...scenarios[0].params, freefallConfig:config}
+const expected = scenarios[0].params
 const client = new Client({name:'settings-test', version:'1'})
 try {
   for (const scenario of scenarios) await verify(scenario)

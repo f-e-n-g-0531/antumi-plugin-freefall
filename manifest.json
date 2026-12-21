@@ -1,6 +1,6 @@
 {
   "id": "freefall.desktop",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "name": "Freefall 桌面控制",
   "description": "让助手通过常驻会话跨窗口、跨显示器连续操作键鼠，按需查看操作结果。Windows 支持进程和窗口核对、单应用后台任务。要求 Freefall 0.3.0。已验证 Windows x64，macOS 待实机验证，Linux 不可用。",
   "translations": {
@@ -23,50 +23,7 @@
           }
         },
         "entry": "page/index.html",
-        "icon": {
-          "path": "M10 3v8m0 0l-3-3m3 3l3-3M4 13v2a2 2 0 002 2h8a2 2 0 002-2v-2"
-        }
-      }
-    ],
-    "settings": [
-      {
-        "key": "freefallExe",
-        "type": "text",
-        "label": "freefall 可执行文件路径",
-        "translations": {
-          "en": {
-            "label": "freefall executable path"
-          }
-        },
-        "hint": "填可信安装目录或客户端绝对路径，留空自动查找。侧栏逐项优先，MCP 读取侧栏上次保存的值。",
-        "required": false,
-        "mono": true
-      },
-      {
-        "key": "freefallConfig",
-        "type": "text",
-        "label": "适配器配置文件路径",
-        "translations": {
-          "en": {
-            "label": "Adapter config path"
-          }
-        },
-        "hint": "submit 任务的适配器配置（provider/端点/校验表）。留空用 ~/.config/freefall/config.toml，示例见插件包 config.example.toml。live/drive 会话不需要。",
-        "required": false,
-        "mono": true
-      },
-      {
-        "key": "freefallEndpoint",
-        "type": "url",
-        "label": "模型服务端点",
-        "translations": {
-          "en": {
-            "label": "Model service endpoint"
-          }
-        },
-        "hint": "submit 任务访问的模型服务 https 端点，需与配置文件 endpoint 一致。live/drive 会话不需要。",
-        "required": false,
-        "mono": true
+        "placement": "settings"
       }
     ],
     "commands": [

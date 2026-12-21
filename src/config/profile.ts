@@ -5,7 +5,7 @@ import path from 'node:path'
 import { validate, type ConfigValue } from './store.js'
 
 // The standalone MCP process has no Antumi storage handle. Export only the three
-// validated settings on an explicit sidebar save, never on load or test.
+// validated settings on an explicit settings save, never on load or test.
 const directory = path.join(homedir(), '.config', 'freefall')
 const file = path.join(directory, 'antumi-settings.json')
 
@@ -26,6 +26,6 @@ export async function readProfile(): Promise<ConfigValue> {
     return validate(JSON.parse(await readFile(file, 'utf8')))
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
-    throw Error('无法读取 Freefall 本地配置，请在侧栏检查并重新保存')
+    throw Error('无法读取 Freefall 本地配置，请在「设置 → 插件 → Freefall → 设置」中检查并重新保存')
   }
 }

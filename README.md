@@ -42,9 +42,9 @@
 
 ## 配置入口
 
-侧栏 Freefall 页可填写安装目录、外部 TOML 路径和 HTTPS 服务端点。只填写可信路径，勿在地址中放入密钥。Windows 连接测试仅验证本地适配器能启动。
+在 **设置 → 插件** 找到 **Freefall 桌面控制**，打开该行菜单，选择 **设置**。这里可以填写安装目录、外部 TOML 路径和 HTTPS 服务端点。只填写可信路径，勿在地址中放入密钥。Windows 的“测试连接”只验证本地适配器能启动，不保存修改。
 
-插件命令逐字段优先使用侧栏值，空值回退至宿主插件设置。侧栏点保存时将合并后的三个字段同步到当前系统用户的 `~/.config/freefall/antumi-settings.json`。该文件在插件包外，同一系统用户的多个 Antumi 实例共用。新 MCP 进程启动时读取。只改宿主表单不会更新已导出的文件。没有导出文件时自动查找安装和默认配置。
+0.5.1 将原来的配置页移入插件设置，沿用页面已保存的配置。旧版仅在宿主通用表单填写的值可能需要在这里重新填写。点击“保存”会将三个字段写入插件存储和当前系统用户的 `~/.config/freefall/antumi-settings.json`。该文件在插件包外，同一系统用户的多个 Antumi 实例共用。新 MCP 进程启动时读取。没有导出文件时自动查找安装和默认配置。
 
 Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏诊断可独立运行。持续控制、异步任务、查询与停止都应由同一 MCP 进程处理。
 
@@ -80,7 +80,7 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
       mcp.ts            MCP 服务入口：注册 freefall_control 工具
       entries/          两个入口共享的装配层
         commands.ts     插件命令实现（id 与 manifest 对应）
-        pages.ts        侧栏设置页的 getSettings / saveSettings / testConnection
+        pages.ts        插件设置页的 getSettings / saveSettings / testConnection
         mcpTools.ts     MCP 工具注册表
         runtime.ts      引擎缓存、live 会话句柄、notice 包装、退出清理
         format.ts       窗口列表的文本摘要
@@ -88,12 +88,13 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
         desktop.ts      submit 引擎构建与连接测试
         screenshot.ts   整屏截图落盘
       config/
-        store.ts        配置读取/校验/保存（页面存储与插件设置的合并规则）
+        store.ts        配置读取、校验和保存
+        profile.ts      将设置同步给独立 MCP 进程
       freefall.ts       Desktop 引擎（MCP 客户端包装 submit 路径）
       live.ts           LiveDrive 长驻会话（driver.py 的 Node 侧）
       install.ts        安装探测与版本校验（Windows / macOS / Linux 分支）
       windows.ts        Win32 窗口枚举与 PowerShell 截图
-      page/             侧栏设置页 UI（IIFE 打包）
+      page/             插件设置页 UI（IIFE 打包）
       driver.py         live/drive 驱动（跑在 Freefall 内置 Python 里）
       live_media.py     局部截图与 GIF 录制
       live_windows.py   Windows 窗口枚举和前台状态
@@ -114,7 +115,7 @@ Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏�
     node scripts/verify-adapter.mjs  # submit 适配器连接回归
     npm run test:live                # 帧号、模拟操作、区域截图、录制、进程检查
     npm run test:drive               # Windows 独立测试窗口，真实键鼠输入和拒绝确认后的恢复
-    node scripts/verify-pages.mjs    # 侧栏设置页协议回归（无需 UI）
+    node scripts/verify-pages.mjs    # 插件设置页协议回归（无需 UI）
 
 ## 发布
 

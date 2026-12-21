@@ -5,7 +5,7 @@ import { writeProfile } from '../config/profile.js'
 
 type PageCtx = Parameters<typeof loadForPage>[0]
 
-/** Sidebar page handlers for the Freefall setup page. */
+/** Handlers for the Freefall plugin settings dialog. */
 export const pages = {
   'freefall-setup': {
     async getSettings(_params: unknown, ctx: PageCtx) {

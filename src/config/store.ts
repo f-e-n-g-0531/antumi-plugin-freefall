@@ -33,8 +33,8 @@ const normalize = (value: unknown): ConfigValue => {
 }
 
 /**
- * Page-visible configuration: values saved through the sidebar page win,
- * declared plugin settings are the display fallback.
+ * Keep the existing storage key when moving the page into Settings.
+ * Honor legacy fields if supplied by the host.
  */
 export async function loadForPage(ctx: { settings: SettingsLike; host: { storage: StorageLike } }): Promise<ConfigValue> {
   const saved = normalize(await ctx.host.storage.get(STORE_KEY))

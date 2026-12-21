@@ -1,6 +1,6 @@
 {
   "name": "antumi-plugin-freefall",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Persistent Freefall desktop control for Antumi with multi-display keyboard and mouse input, Windows focus checks and background tasks",
   "private": true,
   "type": "module",
