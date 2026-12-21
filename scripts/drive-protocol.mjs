@@ -25,10 +25,12 @@ child.stdout.on('data', (d) => {
     } catch {
       continue
     }
-    if (msg.type === 'result' && msg.id === 'hs') {
+    if (msg.type === 'host' && msg.method === 'storage.get') {
+      child.stdin.write(JSON.stringify({type:'hostResult', id:msg.id, result:{value:null}}) + '\n')
+    } else if (msg.type === 'result' && msg.id === 'hs') {
       console.error('HANDSHAKE_OK ' + JSON.stringify(msg.result).slice(0, 200))
       // send command call
-      const target = process.argv[2] ?? 'listTasks'
+      const target = process.argv[2] ?? 'listWindows'
       const call = {
         type: 'call',
         id: 'cmd1',
@@ -62,7 +64,7 @@ child.on('close', (code) => {
 })
 
 child.stdin.write(
-  JSON.stringify({ type: 'call', id: 'hs', method: 'handshake', params: { protocolVersion: 1 } }) +
+  JSON.stringify({ type: 'call', id: 'hs', method: 'handshake', params: { protocolVersion: 1, features:['host-api'] } }) +
     '\n',
 )
 setTimeout(() => {

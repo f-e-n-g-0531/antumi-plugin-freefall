@@ -53,8 +53,7 @@ export async function loadForPage(ctx: { settings: SettingsLike; host: { storage
  */
 export async function resolveEffective(ctx: ResolvedContext): Promise<ConfigValue> {
   try {
-    const saved = normalize(await ctx.host.storage.get(STORE_KEY))
-    if (saved.freefallExe || saved.freefallConfig || saved.freefallEndpoint) return saved
+    return await loadForPage(ctx)
   } catch {
     // storage unavailable in this host: declared settings still work
   }
@@ -63,8 +62,15 @@ export async function resolveEffective(ctx: ResolvedContext): Promise<ConfigValu
 
 export function validate(input: unknown): ConfigValue {
   const value = normalize(input)
-  if (value.freefallEndpoint && !/^https:\/\//i.test(value.freefallEndpoint))
-    throw new PluginError('模型服务端点必须是 https:// 地址')
+  if (value.freefallEndpoint) {
+    try {
+      const u = new URL(value.freefallEndpoint)
+      if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash ||
+          !/^https:\/\/[^/\\\s]/i.test(value.freefallEndpoint)) throw Error()
+    } catch {
+      throw new PluginError('模型服务端点必须是无凭据、查询参数和锚点的 https:// 地址')
+    }
+  }
   return value
 }
 

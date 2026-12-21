@@ -8,7 +8,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { z } from 'zod'
 import manifest from '../manifest.json' with { type: 'json' }
 import { listWindows } from './windows.js'
-import { installation, verifyWindowsClient } from './install.js'
+import { verifyWindowsClient } from './install.js'
 
 export const taskSchema = z
   .object({
@@ -35,7 +35,7 @@ export class Desktop {
   private seq = 0
   private generation = 0
   constructor(
-    private exe?: string,
+    readonly exe?: string,
     private config?: string,
     private endpoint?: string,
   ) {}
@@ -55,8 +55,7 @@ export class Desktop {
   }
 
   private async connect() {
-    const { python, bridge, version } = installation(this.exe)
-    const { version: checked } = await verifyWindowsClient(this.exe)
+    const { python, bridge, version } = await verifyWindowsClient(this.exe)
     const client = new Client({ name: manifest.id, version: manifest.version })
     const transport = new StdioClientTransport({
       command: python,
@@ -78,7 +77,6 @@ export class Desktop {
       if (!tools.some((t) => t.name === 'freefall_windows_task'))
         throw Error('本机适配器缺少 freefall_windows_task')
       this.client = client
-      void checked
       return 'Freefall ' + version + ' 适配器就绪，任务启动时自动创建独立 brain'
     } catch (e) {
       await client.close()
@@ -95,20 +93,27 @@ export class Desktop {
     return task
   }
 
+  private async checkWindow(app: string, pid?: number) {
+    if (!app.trim()) throw Error('请指定目标进程名')
+    const matches = (await listWindows(this.exe)).filter(
+      (w) => w.processName.toLowerCase() === app.toLowerCase(),
+    )
+    const pids = new Set(matches.map((w) => w.pid))
+    if (!matches.some((w) => !w.minimized)) throw Error('未找到可用的目标窗口，应用可能已最小化')
+    if (pids.size !== 1 || (pid && !pids.has(pid)))
+      throw Error('应用存在多个窗口进程或 PID 已变化，无法按进程名安全定位')
+    return matches[0]!.pid
+  }
+
   async submit(input: unknown) {
     const generation = this.generation
     const task = taskSchema.parse(input)
     if (this.active) throw Error('已有运行中的任务')
     const app = task.app.replace(/\.exe$/i, '')
-    const matches = (await listWindows()).filter(
-      (w) => w.processName.toLowerCase() === app.toLowerCase(),
-    )
-    const pids = new Set(matches.map((w) => w.pid))
-    if (!matches.some((w) => !w.minimized)) throw Error('未找到可用的目标窗口，应用可能已最小化')
-    if (pids.size !== 1 || (task.pid && !pids.has(task.pid)))
-      throw Error('应用存在多个窗口进程或 PID 已变化，无法按进程名安全定位')
+    const pid = await this.checkWindow(app, task.pid)
     if (generation !== this.generation) throw Error('任务已取消')
     await this.start()
+    await this.checkWindow(app, pid)
     if (generation !== this.generation || this.active || !this.client)
       throw Error('会话状态已变化，未提交任务')
     const entry: RecordEntry = { id: ++this.seq, app, mode: task.mode, state: 'running' }

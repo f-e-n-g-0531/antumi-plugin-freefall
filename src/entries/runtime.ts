@@ -21,16 +21,16 @@ export async function adapterFor(ctx: ResolvedContext): Promise<Desktop> {
 
 /** Drop cached engines so the next call rebuilds from fresh settings. */
 export function forgetAdapters(): void {
+  for (const engine of adapters.values()) void engine.stop()
   adapters.clear()
 }
 
-export function liveSession(): LiveDrive {
-  return (live ??= new LiveDrive())
+export function liveSession(exe?: string): LiveDrive {
+  return (live ??= new LiveDrive(exe))
 }
 
 export function stopAll(): void {
-  for (const engine of adapters.values()) void engine.stop()
-  adapters.clear()
+  forgetAdapters()
   void live?.stop()
   live = undefined
 }

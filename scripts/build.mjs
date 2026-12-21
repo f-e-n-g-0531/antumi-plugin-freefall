@@ -41,6 +41,9 @@ await copyFile(path.join(root, 'src', 'page', 'page.css'), path.join(artifact, '
 const metadata = JSON.stringify(manifest, null, 2) + '\n'
 await writeFile(path.join(artifact, 'manifest.json'), metadata)
 await copyFile(path.join(root, 'src', 'driver.py'), path.join(artifact, 'driver.py'))
+await copyFile(path.join(root, 'src', 'live_media.py'), path.join(artifact, 'live_media.py'))
+await copyFile(path.join(root, 'src', 'live_target.py'), path.join(artifact, 'live_target.py'))
+await copyFile(path.join(root, 'src', 'live_windows.py'), path.join(artifact, 'live_windows.py'))
 await copyFile(path.join(root, 'src', 'adapter.py'), path.join(artifact, 'adapter.py'))
 await copyFile(path.join(root, 'src', 'config.example.toml'), path.join(artifact, 'config.example.toml'))
 const archive = zipSync({
@@ -48,6 +51,9 @@ const archive = zipSync({
   'manifest.json': strToU8(metadata),
   'main.mjs': new Uint8Array(await readFile(path.join(artifact, 'main.mjs'))),
   'driver.py': new Uint8Array(await readFile(path.join(artifact, 'driver.py'))),
+  'live_media.py': new Uint8Array(await readFile(path.join(artifact, 'live_media.py'))),
+  'live_target.py': new Uint8Array(await readFile(path.join(artifact, 'live_target.py'))),
+  'live_windows.py': new Uint8Array(await readFile(path.join(artifact, 'live_windows.py'))),
   'adapter.py': new Uint8Array(await readFile(path.join(artifact, 'adapter.py'))),
   'config.example.toml': new Uint8Array(await readFile(path.join(artifact, 'config.example.toml'))),
   'page/index.html': new Uint8Array(await readFile(path.join(artifact, 'page', 'index.html'))),

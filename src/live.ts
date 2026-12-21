@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { installation } from './install.js'
 
+export type Region = { x: number; y: number; width: number; height: number }
 const DRIVER = 'driver.py'
 const READY_TIMEOUT_MS = 30_000
 const ACT_TIMEOUT_MS = 30_000
@@ -23,6 +24,8 @@ export type LiveStatus = {
 
 /** One long-lived Freefall drive brain driven through the plugin's own client. */
 export class LiveDrive {
+  constructor(private exe?: string) {}
+  private closing?: Promise<string>
   private proc?: ChildProcess
   private token?: string
   private controlPort?: number
@@ -30,9 +33,10 @@ export class LiveDrive {
   private startedAt?: number
   private mode: 'dry-run' | 'background' | 'drive' = 'drive'
   private lastResult?: string
+  private acting = false
 
   get running() {
-    return this.proc !== undefined && this.proc.exitCode === null
+    return this.proc !== undefined && this.proc.exitCode === null && this.proc.signalCode === null && !!this.controlPort
   }
 
   status(): LiveStatus {
@@ -45,40 +49,59 @@ export class LiveDrive {
     }
   }
 
+  private opening?: Promise<string>
+
   async start() {
+    if (this.closing) throw Error('live drive 正在停止')
+    if (this.opening) return this.opening
     if (this.running) return 'Freefall live drive 已在运行'
-    const { python, site } = installation()
+    this.opening = this.launch()
+    try {
+      return await this.opening
+    } finally {
+      this.opening = undefined
+    }
+  }
+
+  private async launch() {
+    const { python, site } = installation(this.exe)
     const here = path.dirname(fileURLToPath(import.meta.url))
-    const candidates = [path.join(here, DRIVER), path.join(here, '..', DRIVER), path.join(process.cwd(), DRIVER)]
-    const driver = candidates.find((p) => existsSync(p))
-    if (!driver) throw Error('插件包缺少 driver.py，请重新安装插件')
+    const driver = path.join(here, DRIVER)
+    if (![DRIVER, 'live_media.py', 'live_target.py', 'live_windows.py'].every((file) => existsSync(path.join(here, file))))
+      throw Error('插件包缺少 live 驱动，请重新安装插件')
+    this.lastResult = undefined
+    this.controlPort = undefined
+    this.token = undefined
+    this.startedAt = undefined
     this.output = ''
     this.proc = spawn(python, ['-I', '-B', driver, site], {
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     })
-    this.proc.stdout?.on('data', (chunk: Buffer) => this.onOutput(chunk))
-    this.proc.stderr?.on('data', (chunk: Buffer) => this.onOutput(chunk))
+    const current = this.proc
+    current.stdout?.on('data', (chunk: Buffer) => {
+      if (this.proc === current) this.onOutput(chunk)
+    })
+    current.stderr?.resume()
     const exited = new Promise<never>((_, reject) => {
+      this.proc!.once('error', reject)
       this.proc!.once('exit', (code) =>
-        reject(new Error('Freefall live drive 进程提前退出(code=' + code + '): ' + this.output.slice(-300))),
+        reject(new Error('Freefall live drive 进程提前退出(code=' + code + ')')),
       )
     })
     const ready = (async () => {
       const deadline = Date.now() + READY_TIMEOUT_MS
-      while (Date.now() < deadline && this.running) {
-        if (this.controlPort && this.token) {
-          await new Promise((r) => setTimeout(r, 1200)) // drive session + first frames
-          return
-        }
-        await new Promise((r) => setTimeout(r, 200))
+      while (Date.now() < deadline && this.proc === current && current.exitCode === null) {
+        if (this.controlPort && this.token) return
+        await new Promise((r) => setTimeout(r, 20))
       }
-      throw new Error('Freefall live drive 启动超时: ' + this.output.slice(-300))
+      throw new Error('Freefall live drive 启动超时或已取消')
     })()
     try {
       await Promise.race([ready, exited])
+      if (this.proc !== current) throw Error('live drive 启动已取消')
     } catch (e) {
-      await this.stop()
+      if (this.proc === current) await this.stop()
       throw e
     }
     this.mode = 'drive'
@@ -97,9 +120,12 @@ export class LiveDrive {
   }
 
   private async request(req: Record<string, unknown>, timeoutMs: number): Promise<any> {
-    if (!this.controlPort || !this.token) throw new Error('live drive 未运行，先调用 liveStart')
+    const port = this.controlPort
+    const token = this.token
+    if (!this.running || !port || !token) throw new Error('live drive 未运行，先调用 liveStart')
+    const current = this.proc
     return new Promise((resolve, reject) => {
-      const sock = net.connect(this.controlPort!, '127.0.0.1')
+      const sock = net.connect(port, '127.0.0.1')
       let buf = ''
       const fail = (err: Error) => {
         clearTimeout(timer)
@@ -108,6 +134,7 @@ export class LiveDrive {
       }
       const timer = setTimeout(() => fail(new Error('live drive 请求超时')), timeoutMs)
       sock.on('error', (e) => fail(new Error('live drive 连接失败: ' + e.message)))
+      sock.on('end', () => fail(new Error('live drive 连接已关闭')))
       sock.on('data', (d: Buffer) => {
         buf += d.toString('utf8')
         if (!buf.includes('\n')) return
@@ -115,30 +142,69 @@ export class LiveDrive {
         sock.destroy()
         try {
           const parsed = JSON.parse(buf.trim())
-          if (parsed.error) reject(new Error(String(parsed.error)))
+          if (req.op !== 'shutdown' && current !== this.proc) reject(new Error('live drive 已停止'))
+          else if (parsed.error) reject(new Error(String(parsed.error)))
           else resolve(parsed.value)
         } catch {
-          reject(new Error('live drive 响应解析失败: ' + buf.slice(0, 200)))
+          reject(new Error('live drive 响应解析失败'))
         }
       })
-      sock.on('connect', () => sock.write(JSON.stringify({ token: this.token, ...req }) + '\n'))
+      sock.on('connect', () => sock.write(JSON.stringify({ token, ...req }) + '\n'))
     })
   }
 
-  async act(lines: string[], mode?: 'dry-run' | 'background' | 'drive') {
+  async act(lines: string[], mode?: 'dry-run' | 'background' | 'drive', settleMs = 0, targetPid?: number,
+            targetHwnd?: string, returnFrame = false) {
     if (!this.running) throw new Error('live drive 未运行，先调用 liveStart')
-    if (mode && mode !== this.mode) await this.setMode(mode)
-    const value = await this.request({ op: 'act', lines }, ACT_TIMEOUT_MS)
-    this.lastResult = JSON.stringify(value)
-    return value
+    if (this.acting) throw Error('liveAct 正在执行，请等待结果')
+    this.acting = true
+    try {
+      if (mode && mode !== this.mode) await this.changeMode(mode)
+      const value = await this.request({ op: 'act', expectedMode: this.mode, lines, settleMs, targetPid, targetHwnd, returnFrame }, ACT_TIMEOUT_MS)
+      this.lastResult = JSON.stringify({...value, jpeg: undefined})
+      return value
+    } finally {
+      this.acting = false
+    }
   }
 
-  async observe() {
+  async capture(region: Region, save = false) {
+    return this.request({ op: 'capture', region, save }, 15_000)
+  }
+
+  async record(region: Region, seconds: number, fps: number, highlight: boolean) {
+    return this.request({ op: 'record', region, seconds, fps, highlight }, 5_000)
+  }
+
+  async recording(stop = false) {
+    return this.request({ op: stop ? 'recordStop' : 'recordStatus' }, 5_000)
+  }
+
+  async windows() {
+    return this.request({ op: 'windows' }, 5000)
+  }
+
+  async displays(index?: number) {
+    return this.request(index == null ? { op: 'displays' } : { op: 'select', index }, 5000)
+  }
+
+  async observe(image = false) {
     if (!this.running) throw new Error('live drive 未运行，先调用 liveStart')
-    return this.request({ op: 'observe' }, 15_000)
+    return this.request({ op: 'observe', image }, 15_000)
   }
 
   async setMode(mode: 'dry-run' | 'background' | 'drive') {
+    if (this.acting) throw Error('liveAct 正在执行，请等待结果')
+    this.acting = true
+    try {
+      return await this.changeMode(mode)
+    } finally {
+      this.acting = false
+    }
+  }
+
+  private async changeMode(mode: 'dry-run' | 'background' | 'drive') {
+    if (mode !== 'dry-run' && mode !== 'drive') throw Error('后台控制请用 Windows submit 并指定应用。live 仅支持 dry-run 和 drive。')
     if (!this.running) throw new Error('live drive 未运行，先调用 liveStart')
     await this.request({ op: 'set_mode', mode }, 10_000)
     this.mode = mode
@@ -146,13 +212,27 @@ export class LiveDrive {
   }
 
   async stop() {
+    if (this.closing) return this.closing
+    this.closing = this.closeProcess()
+    try {
+      return await this.closing
+    } finally {
+      this.closing = undefined
+    }
+  }
+
+  private async closeProcess() {
     const proc = this.proc
+    const shutdown = this.running && this.controlPort ? this.request({ op: 'shutdown' }, 1000).catch(() => {}) : undefined
     this.proc = undefined
+    this.startedAt = undefined
     this.controlPort = undefined
     this.token = undefined
     if (!proc) return 'live drive 未在运行'
-    proc.removeAllListeners('exit')
-    proc.kill()
+    if (!shutdown) proc.kill()
+    await shutdown
+    proc.stdin?.end()
+    if (proc.exitCode !== null || proc.signalCode !== null || !proc.pid) return '已停止 live drive'
     await new Promise<void>((resolve) => {
       const t = setTimeout(() => {
         try {

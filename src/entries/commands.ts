@@ -1,7 +1,6 @@
 import { PluginError } from '@antumi/plugin-sdk'
 import { listWindows } from '../windows.js'
 import { captureToDataDir } from '../backend/screenshot.js'
-import { captureSize } from '../windows.js'
 import { adapterFor, liveSession, notice } from './runtime.js'
 import { windowsSummary } from './format.js'
 
@@ -9,9 +8,9 @@ type CommandCtx = Parameters<typeof adapterFor>[0]
 
 /** Freefall plugin commands, ids match manifest contributes.commands. */
 export const commands = {
-  async listWindows() {
+  async listWindows(_args: unknown, ctx: CommandCtx) {
     return notice(async () => {
-      const wins = await listWindows()
+      const wins = await listWindows((await adapterFor(ctx)).exe)
       return wins.length ? windowsSummary(wins) : '未发现窗口'
     })
   },
@@ -34,8 +33,8 @@ export const commands = {
   async capture(_args: unknown, ctx: { dataDir: string }) {
     return notice(() => captureToDataDir(ctx.dataDir))
   },
-  async liveStart() {
-    return notice(() => liveSession().start())
+  async liveStart(_args: unknown, ctx: CommandCtx) {
+    return notice(async () => liveSession((await adapterFor(ctx)).exe).start())
   },
   async liveStop() {
     return notice(() => liveSession().stop())
@@ -49,15 +48,13 @@ export const commands = {
       const lines = Array.isArray(raw) ? raw.map(String) : []
       if (!lines.length) throw new PluginError('lines 必须是非空字符串数组')
       const mode = args?.params?.mode == null ? undefined : (String(args.params.mode) as 'dry-run' | 'background' | 'drive')
-      const result = await liveSession().act(lines, mode)
-      const size = captureSize()
-      return JSON.stringify(size ? { ...result, screenshotSize: size, scaleHint: '截图宽 ' + Math.max(size.width, size.height) + ' 像素对应 live 坐标 1280' } : result)
+      return JSON.stringify(await liveSession().act(lines, mode, args?.params?.settleMs, args?.params?.targetPid, args?.params?.targetHwnd))
     })
   },
   async liveMode(args: any) {
     return notice(async () => {
       const mode = String(args?.params?.mode || '')
-      if (!['dry-run', 'background', 'drive'].includes(mode)) throw new PluginError('mode 必须是 dry-run/background/drive')
+      if (!['dry-run', 'drive'].includes(mode)) throw new PluginError('mode 必须是 dry-run 或 drive，后台用单应用任务')
       return JSON.stringify(await liveSession().setMode(mode as 'dry-run' | 'background' | 'drive'))
     })
   },
@@ -67,8 +64,9 @@ export const commands = {
       return JSON.stringify({
         mode: value?.mode,
         label: value?.label,
-        frameSeq: value?.frame?.seq,
-        jpegLength: typeof value?.jpeg === 'string' ? value.jpeg.length : 0,
+        frameSeq: value?.seq,
+        geometry: value?.geometry,
+        jpegLength: value?.jpegLength ?? 0,
       })
     })
   },
@@ -78,8 +76,9 @@ export const commands = {
       return JSON.stringify({
         mode: value?.mode,
         label: value?.label,
-        frameSeq: value?.frame?.seq,
-        jpegLength: typeof value?.jpeg === 'string' ? value.jpeg.length : 0,
+        frameSeq: value?.seq,
+        geometry: value?.geometry,
+        jpegLength: value?.jpegLength ?? 0,
         note: '图像内容走 MCP 工具 liveFrame，命令通道只回元数据',
       })
     })

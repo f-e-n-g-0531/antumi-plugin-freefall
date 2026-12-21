@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tomllib
 from typing import Literal
+from urllib.parse import urlsplit
 
 from freefall.config import load_config
 from freefall.mcp import build
@@ -55,7 +56,7 @@ def private_config(checks: dict):
     settings = tomllib.loads((codex / "config.toml").read_text(encoding="utf-8-sig"))
     account = settings["model_providers"][settings["model_provider"]]
     endpoint = checks["endpoint"].rstrip("/")
-    if account["base_url"].rstrip("/") != endpoint or cfg.base_url("openai-compatible") != endpoint:
+    if account["base_url"].rstrip("/") != endpoint or cfg.base_url("openai-compatible").rstrip("/") != endpoint:
         raise ValueError("The Codex and Freefall endpoints must match the approved service.")
     for key, expected in (
         ("provider", checks["provider"]),
@@ -64,7 +65,7 @@ def private_config(checks: dict):
         ("stt", checks["stt"]),
     ):
         if str(cfg.__dict__.get(key)) != expected:
-            raise ValueError(f"Unexpected Freefall {key}: {cfg.__dict__.get(key)!r}, expected {expected!r}")
+            raise ValueError(f"Unexpected Freefall {key}")
     auth = json.loads((codex / "auth.json").read_text(encoding="utf-8-sig"))
     if not auth.get("OPENAI_API_KEY"):
         raise ValueError("Codex has no API key for the approved service.")
@@ -140,10 +141,18 @@ def adapter_checks(path: Path) -> dict:
     if missing:
         raise ValueError("adapter table missing keys: " + ", ".join(missing))
     checks = {k: str(a[k]) for k in ("endpoint", "provider", "effort", "decider", "stt")}
-    # The plugin setting wins: the host allows network access per setting.
+    endpoint = checks["endpoint"].rstrip("/")
+    parsed = urlsplit(endpoint)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or
+            parsed.query or parsed.fragment or "\\" in endpoint or any(c.isspace() for c in endpoint)):
+        raise ValueError("Expected a credential-free HTTPS endpoint")
+    if not checks["provider"].startswith("openai-compatible:") or checks["decider"] != "local" or checks["stt"] != "off":
+        raise ValueError("Expected openai-compatible with local decider and STT off")
+    if raw.get("base_urls", {}).get("openai-compatible", "").rstrip("/") != endpoint:
+        raise ValueError("Configured base URL must match the adapter endpoint")
     from_env = os.environ.get("FREEFALL_ADAPTER_ENDPOINT")
-    if from_env:
-        checks["endpoint"] = from_env.strip().rstrip("/")
+    if from_env and from_env.strip().rstrip("/") != endpoint:
+        raise ValueError("Plugin and adapter endpoints must match")
     return checks
 
 

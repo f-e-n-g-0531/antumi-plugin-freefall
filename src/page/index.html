@@ -9,11 +9,11 @@
 <body>
   <main class="wrap">
     <h1>Freefall 桌面控制</h1>
-    <p class="desc">这些配置保存在 Antumi 插件数据里，插件命令会优先使用。submit 单应用任务还需要本机 Freefall Windows x64 0.3.0。</p>
+    <p class="desc">保存时将三个字段写入 Antumi 和当前系统用户的 ~/.config/freefall/antumi-settings.json，供新启动的 MCP 服务读取。请勿填入密钥。测试连接仅检查 Windows 后台适配器，不保存配置。</p>
     <div class="field">
       <label for="freefallExe">freefall 可执行文件或安装目录</label>
       <input id="freefallExe" class="mono" spellcheck="false" placeholder="留空自动查找 Scoop / Program Files" />
-      <p class="hint">仅 submit 单应用任务使用。例：D:\Programs\Scoop\apps\freefall\current</p>
+      <p class="hint">窗口定位、连续键鼠操作和后台任务共用。请仅指定可信的 Freefall 0.3.0 安装目录或客户端绝对路径。</p>
     </div>
     <div class="field">
       <label for="freefallConfig">适配器配置文件路径</label>

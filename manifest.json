@@ -1,12 +1,12 @@
 {
   "id": "freefall.desktop",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "name": "Freefall 桌面控制",
-  "description": "面向助手的桌面控制插件。Windows：单应用后台任务、长驻 live/drive 会话（真实鼠标键盘）、窗口枚举、屏幕截图；macOS：live/drive 会话。需要 Freefall 0.3.0（已在 Windows x64 验证），其他版本会拒绝启动。",
+  "description": "让助手通过常驻会话跨窗口、跨显示器连续操作键鼠，按需查看操作结果。Windows 支持进程和窗口核对、单应用后台任务。要求 Freefall 0.3.0。已验证 Windows x64，macOS 待实机验证，Linux 不可用。",
   "translations": {
     "en": {
       "name": "Freefall desktop control",
-        "description": "Agent-driven desktop control. Windows: single-app background tasks, long-lived live/drive sessions with real mouse and keyboard, window enumeration, screen capture. macOS: live/drive sessions. Requires Freefall 0.3.0 (verified on Windows x64); other versions are refused."
+      "description": "Control the desktop across windows and displays with a persistent input session. Windows offers PID and window checks and single-app background tasks. Requires Freefall 0.3.0. Tested on Windows x64. macOS unverified. Linux unavailable."
     }
   },
   "engines": {
@@ -38,7 +38,7 @@
             "label": "freefall executable path"
           }
         },
-        "hint": "submit 单应用任务用。填安装目录或可执行文件完整路径，留空自动查找 Scoop 或 Program Files。侧栏 Freefall 页面与这里任填一处，页面保存值优先生效。",
+        "hint": "填可信安装目录或客户端绝对路径，留空自动查找。侧栏逐项优先，MCP 读取侧栏上次保存的值。",
         "required": false,
         "mono": true
       },
@@ -213,6 +213,10 @@
     "network": [],
     "files": [
       {
+        "path": "~/.config/freefall/antumi-settings.json*",
+        "mode": "write"
+      },
+      {
         "path": "~/.config/freefall",
         "mode": "read"
       },
@@ -232,6 +236,7 @@
     "processes": [
       "powershell.exe",
       "python.exe",
+      "python3",
       "freefall-windows.exe"
     ],
     "networkFromSettings": true

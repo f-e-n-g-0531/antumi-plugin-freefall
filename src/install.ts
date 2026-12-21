@@ -51,13 +51,8 @@ export function installation(exe?: string) {
   const macPython = path.join(root, 'brain/python/bin/python3')
   const python = existsSync(winPython) ? winPython : macPython
   if (!existsSync(python)) throw Error('Freefall 安装缺少内置 Python（brain/python）')
-  // Prefer the adapter bundled with this plugin; fall back to the legacy
-  // ~/.config/freefall/antumi.py for installed copies built before 0.4.0.
-  const here = path.dirname(fileURLToPath(import.meta.url))
-  const bundledBridge = path.join(here, 'adapter.py')
-  const bridge = existsSync(bundledBridge)
-    ? bundledBridge
-    : path.join(os.homedir(), '.config/freefall/antumi.py')
+  const bridge = fileURLToPath(new URL('./adapter.py', import.meta.url))
+  if (!existsSync(bridge)) throw Error('插件包缺少任务适配器，请重新安装插件')
   const siteWin = path.join(root, 'brain/python/Lib/site-packages')
   const siteMac = path.join(root, 'brain/python/lib/python3.13/site-packages')
   const site = existsSync(siteWin) ? siteWin : siteMac
@@ -75,7 +70,8 @@ export async function verifyWindowsClient(exe?: string) {
     throw Error(
       '单应用后台任务（submit）仅支持 Windows：freefall-windows.exe --private 是 Windows 专属能力。macOS 上请使用 live/drive 会话。',
     )
-  const { root, version } = installation(exe)
+  const install = installation(exe)
+  const { root } = install
   const { stdout, stderr } = await execute(path.join(root, 'bin/freefall-windows.exe'), ['--help'], {
     windowsHide: true,
     timeout: 5000,
@@ -85,6 +81,6 @@ export async function verifyWindowsClient(exe?: string) {
   })
   if (!['--private', '--text', '--mode', 'background'].every((x) => (stdout + stderr).includes(x)))
     throw Error('Windows 客户端不支持单应用后台控制')
-  return { root, version }
+  return install
 }
 

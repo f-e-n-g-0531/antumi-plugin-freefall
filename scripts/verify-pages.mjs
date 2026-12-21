@@ -1,29 +1,44 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 // Simulates the Antumi host speaking the plugin protocol to dist/plugin/main.mjs:
 // one handshake + one page call per process, host storage served in-memory.
 const storage = new Map()
+const home = await mkdtemp(path.join(tmpdir(), 'ff-profile-'))
+const env = {...process.env, HOME:home, USERPROFILE:home}
+const missing = path.join(home,'missing')
+const config = path.join(home,'config.toml')
 const scenarios = [
   {
     id: 'save',
-    params: { freefallEndpoint: 'https://example.invalid', freefallExe: 'D:/fake/exe' },
-    ctx: { settings: {}, secrets: {}, locale: 'zh-CN', dataDir: 'D:/tmp/ff-a' },
+    params: { freefallEndpoint: 'https://example.invalid', freefallExe: missing },
+    ctx: { settings: {freefallConfig:config}, secrets: {}, locale: 'zh-CN', dataDir: home },
   },
   {
     id: 'load',
     params: {},
-    ctx: { settings: { freefallExe: 'from-settings-path' }, secrets: {}, locale: 'zh-CN', dataDir: 'D:/tmp/ff-b' },
+    ctx: { settings: { freefallExe: 'from-settings-path', freefallConfig:config }, secrets: {}, locale: 'zh-CN', dataDir: home },
   },
   {
     id: 'reject-http-endpoint',
     params: { freefallEndpoint: 'http://insecure.example' },
-    ctx: { settings: {}, secrets: {}, locale: 'zh-CN', dataDir: 'D:/tmp/ff-c' },
+    ctx: { settings: {}, secrets: {}, locale: 'zh-CN', dataDir: home },
+  },
+  {
+    id: 'reject-credentials',
+    params: { freefallEndpoint: 'https://user@example.invalid' },
+    ctx: { settings: {}, secrets: {}, locale: 'zh-CN', dataDir: home },
   },
 ]
 
-for (const scenario of scenarios) {
-  const child = spawn(process.execPath, ['dist/plugin/main.mjs'], { stdio: ['pipe', 'pipe', 'inherit'] })
+async function verify(scenario) {
+  const child = spawn(process.execPath, ['dist/plugin/main.mjs'], { env, stdio: ['pipe', 'pipe', 'inherit'] })
   const rl = createInterface({ input: child.stdout })
   const send = (message) => child.stdin.write(JSON.stringify(message) + String.fromCharCode(10))
   const waitAnswer = (id, label) =>
@@ -59,7 +74,8 @@ for (const scenario of scenarios) {
     send({ type: 'call', id, method, params })
     return pending
   }
-  await call('h1', 'handshake', { protocolVersion: 1, features: ['host-api'] })
+  try {
+  assert.equal((await call('h1', 'handshake', { protocolVersion: 1, features: ['host-api'] })).type,'result')
   const isSave = scenario.id !== 'load'
   const params = {
     page: 'freefall-setup',
@@ -68,7 +84,28 @@ for (const scenario of scenarios) {
     context: scenario.ctx,
   }
   const answer = await call(scenario.id, 'page', params)
-  console.log(scenario.id + ':', JSON.stringify(answer.result ?? answer.error))
-  child.kill()
+  if (scenario.id.startsWith('reject')) {
+    assert.equal(answer.type,'error')
+    assert.match(JSON.stringify(answer.error), /https/)
+  } else {
+    assert.equal(answer.type,'result', JSON.stringify(answer.error))
+    if (!isSave) assert.deepEqual(answer.result.result.value, expected)
+  }
+  console.log(scenario.id, 'OK')
+  } finally { child.kill() }
 }
-process.exit(0)
+const expected = {...scenarios[0].params, freefallConfig:config}
+const client = new Client({name:'settings-test', version:'1'})
+try {
+  for (const scenario of scenarios) await verify(scenario)
+  const file = path.join(home, '.config', 'freefall', 'antumi-settings.json')
+  assert.deepEqual(JSON.parse(await readFile(file,'utf8')), expected)
+  await client.connect(new StdioClientTransport({command:process.execPath,args:['dist/plugin/mcp.mjs'],env}))
+  const result = await client.callTool({name:'liveStart', arguments:{}})
+  assert.equal(result.isError,true)
+  assert.match(result.content[0].text,/未找到 Freefall|Linux 暂不支持/)
+  console.log('isolated MCP settings OK')
+} finally {
+  await client.close()
+  await rm(home,{recursive:true,force:true,maxRetries:3})
+}

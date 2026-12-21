@@ -1,7 +1,7 @@
 {
   "name": "antumi-plugin-freefall",
-  "version": "0.4.3",
-  "description": "Antumi plugin: agent-driven Freefall desktop control (submit single-app tasks, live/drive sessions, window enumeration, capture)",
+  "version": "0.5.0",
+  "description": "Persistent Freefall desktop control for Antumi with multi-display keyboard and mouse input, Windows focus checks and background tasks",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,13 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.page.json --noEmit",
     "build": "node scripts/build.mjs",
     "check": "npm run typecheck && npm run build",
-    "test:control": "node scripts/control-test.mjs"
+    "test:control": "node scripts/control-test.mjs",
+    "test:live": "node scripts/verify-live.mjs",
+    "test:drive": "node scripts/control-test.mjs --live",
+    "test:windows": "node scripts/control-test.mjs --pair",
+    "test:displays": "node scripts/control-test.mjs --pair --secondary",
+    "test:host": "node scripts/verify-pages.mjs && node scripts/verify-commands.mjs && node scripts/verify-adapter.mjs",
+    "benchmark": "node scripts/benchmark.mjs"
   },
   "dependencies": {
     "@antumi/plugin-sdk": "^0.14.0",

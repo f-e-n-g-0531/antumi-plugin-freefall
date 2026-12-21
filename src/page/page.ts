@@ -57,12 +57,11 @@ async function main() {
     busy(true)
     show('ok', '正在测试连接…')
     try {
-      await host.call('saveSettings', {
+      const res = await host.call<{ notice: string }>('testConnection', {
         freefallExe: exe.value.trim(),
         freefallConfig: config.value.trim(),
         freefallEndpoint: endpoint.value.trim(),
       })
-      const res = await host.call<{ notice: string }>('testConnection')
       show('ok', res?.notice ?? '连接正常')
     } catch (e) {
       show('err', e instanceof Error ? e.message : String(e))

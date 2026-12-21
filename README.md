@@ -1,57 +1,64 @@
 # antumi-plugin-freefall
 
-面向助手的 Freefall 桌面控制插件。Windows 提供完整能力（单应用后台任务、live/drive 长驻会话、
-窗口枚举、屏幕截图），macOS 支持 live/drive 会话，Linux 明确拒绝。需要 Freefall 0.3.0
-（已在 Windows x64 验证），其他版本会拒绝启动。
+通过 Antumi 的 `freefall_control` MCP 服务连续操作桌面。支持窗口定位、键鼠批量操作、显示器切换和操作结果核对。[桌面控制复核记录](docs/desktop-control-review.md)列出测试方法、耗时和限制。
 
-## 能力
+## 选择控制方式
 
-- **windows**：枚举可见窗口（真实进程名、PID、最小化状态、标题）。
-- **submit / status / tasks**：单应用后台控制任务，走插件内置 adapter.py 适配器与官方
-  freefall-windows.exe --private，支持 dry-run / background。
-- **live/drive 长驻会话**（0.4.0 起）：插件内嵌 drive 客户端 driver.py，用 Freefall 内置 Python
-  启动本地 brain，自己当客户端推屏、解析并注入真实鼠标键盘输入。
-  - liveStart：启动长驻会话（Drive 模式）。一次启动，多次复用，不要每个动作都重启。
-  - liveAct：批量发送命令行（move/click/drag/scroll/type/press/wait/open 等，
-    坐标为整虚拟屏截图像素，最长边 1280）。
-  - liveMode：dry-run（模拟）/ background / drive（真实输入）切换。
-  - liveObserve：取最新帧的元数据（模式、帧序号、JPEG 大小），不含图像。
-  - liveFrame：取最新帧的图像（MCP 图像内容块），看画面、找坐标、
-    验证上一步实际效果都用它；坐标就是这张图的像素（最长边 1280）。
-  - liveStatus / liveStop：状态与停止（停止时释放按住的鼠标/按键）。
-- **capture**：整屏截图落盘（辅助诊断），返回文件路径与 live 坐标换算比例。
+| 需要完成的工作 | 使用方式 | 对桌面的影响 |
+| --- | --- | --- |
+| 跨窗口连续输入、拖动、滚动或按快捷键 | 在同一个 MCP 进程中调用一次 `liveStart`，重复调用 `liveAct` | 默认 drive 直接使用前台键鼠，用户操作可能与之冲突 |
+| 检查指令格式和位置 | 把 `liveAct.mode` 设为 `dry-run` | 模拟执行，不能证明目标控件有响应 |
+| Windows 单应用后台任务 | `windows` 定位进程，`submit` 提交任务，用 `status` 查询，`stop` 取消 | 默认模拟，授权后可选 background。两种模式都会向配置的模型服务发送任务和应用画面 |
+
+## 连续操作
+
+1. 用 `liveStart` 启动常驻会话。Windows 用 `windows` 按标题片段或 PID 过滤，检查最小化状态、前台状态、进程和窗口句柄。返回的 rect 是桌面坐标。
+2. `liveDisplay` 列出屏幕，指定 index 切换并取帧，主屏为 1。用 `liveFrame` 看当前屏幕，用 `liveObserve` 只取帧号和几何信息。输入和选区都使用当前帧像素，最长边 1280。切屏后重新定位。
+3. `liveAct` 每批 1 至 16 条指令。Windows 给每批提供目标的 targetPid 和十六进制 targetHwnd。切换到另一个窗口时另起一批，先点可见控件取得焦点。键盘输入核对前台窗口，鼠标输入核对命中窗口。拖动核对起点和终点。检查无法锁定焦点。
+4. 需要立即核对效果时传 returnFrame，成功后随结果返回一张新画面。settleMs 可设 0 至 3000。只在确实需要等待界面更新时设置延迟。
+5. 中止当前批次可按住 Esc，插件在输入事件、长文本分段和等待期间检查按键状态，短按可能错过。用 `liveStop` 停止整个会话。录制文件需要先等编码结束。
+
+下面模拟修改一个已知输入框。实际操作前要替换示例中的进程、窗口和坐标，确认授权后将 mode 改为 drive。模式会保留到下一次切换。
+
+```json
+{"mode":"dry-run","targetPid":1234,"targetHwnd":"10AB","lines":["click 320 145","wait 100","press ctrl+a","type \"Example\"","click 320 220"],"settleMs":100,"returnFrame":true}
+```
+
+支持 move、click、double、drag、scroll、type、press、wait、hold 和 release。滚动格式为 `scroll X Y DX DY`，DY 为正表示向下。hold 与 release 在同一批内配对。普通 wait 之后刷新帧再继续。超长操作请拆分。
+
+批次先检查格式。返回 ok、completed 和 frameSeq。遇到 target_changed 或 stale_target 重新定位。confirmation_required 表示该步需要人工确认且插件已拒绝。user_interrupted 表示检测到 Esc。失败后查看 failedLine 和实际界面，前面的操作可能已经生效，避免整批重放。
+
+### 局部检查与 GIF 录制
+
+1. 用 `liveCapture` 检查小字或数值框。传入下方示例中的 region 可取得原分辨率 PNG。加上 `save: true` 只返回临时文件路径和坐标信息。
+2. 用 `liveRecord` 开始录制。工具立即返回，可继续用 liveAct 操作。默认高亮插件点击，录制动画预览时设 highlight 为 false。
+3. 用 `liveRecording` 查询状态。传入 `stop: true` 可提前结束采集。状态为 done 时读取 path。只返回录制状态和路径，不逐帧发送图像。
+
+```json
+{"region":{"x":120,"y":90,"width":360,"height":200},"seconds":5,"fps":10,"highlight":true}
+```
+
+录制使用 Freefall 内置 Python 和 Pillow。每次限一个区域，1 至 15 秒，每秒 1 至 20 帧，原分辨率总计不超过 4800 万像素。录制会包含遮挡选区的其他窗口。导出文件保存在系统临时目录，插件不会自动上传或删除成品。
 
 ## 配置入口
 
-两层配置，内容一致、保存位置不同：
+侧栏 Freefall 页可填写安装目录、外部 TOML 路径和 HTTPS 服务端点。只填写可信路径，勿在地址中放入密钥。Windows 连接测试仅验证本地适配器能启动。
 
-1. 侧栏 Freefall 页面（0.4.1 起，推荐）：主窗口左侧栏点 Freefall 图标进入，
-   可编辑 3 个字段并保存、测试连接。保存值写在 Antumi 插件数据里，插件命令优先使用。
-2. 设置 - 插件 - Freefall 行菜单 - 设置：宿主画的 3 个字段表单
-   （freefallExe / freefallConfig / freefallEndpoint），保存到宿主设置。
+插件命令逐字段优先使用侧栏值，空值回退至宿主插件设置。侧栏点保存时将合并后的三个字段同步到当前系统用户的 `~/.config/freefall/antumi-settings.json`。该文件在插件包外，同一系统用户的多个 Antumi 实例共用。新 MCP 进程启动时读取。只改宿主表单不会更新已导出的文件。没有导出文件时自动查找安装和默认配置。
 
-读取顺序：侧栏页面保存的值、插件设置、内置默认（自动查找安装、默认配置路径）。
-设置窗口的左侧导航是宿主固定的，插件无法在其中加条目，侧栏页面是插件能提供的直达入口。
+Antumi 单次命令进程的内存不能跨调用共享。窗口枚举和整屏诊断可独立运行。持续控制、异步任务、查询与停止都应由同一 MCP 进程处理。
 
-## 平台支持
+### 后台任务
 
-- Windows x64：完整支持（submit 单应用任务 + live/drive 长驻会话 + 窗口枚举 + 截图）。
-- macOS：live/drive 长驻会话（Freefall 官方 Quartz 注入 + 截屏）。submit 单应用任务是
-  Windows 专属（freefall-windows.exe --private），macOS 调用会得到明确报错；
-  窗口枚举与整屏截图命令目前是 Windows 实现，macOS 上提示改用 liveObserve。
-- Linux：不支持。Freefall 的 Linux 客户端（AppImage）没有 brain 内置的 Python 输入后端，
-  插件无法注入输入；调用任何启动命令会得到明确报错。
+默认读取 `~/.config/freefall/config.toml`，格式见 config.example.toml。Windows 适配器校验 openai-compatible 服务地址、模型、推理强度、local 决策和关闭语音识别的设置。服务地址还须与本地 Codex 服务配置一致，使用其 auth.json 中的 API 密钥。连续控制无需这些模型配置。
 
-## 配置文件（submit 路径）
+适配器启动前后两次核对目标进程，最终客户端按进程名执行，无法锁定某个窗口。返回 returned 仅表示客户端正常返回，需独立检查效果。
 
-适配器配置完全外部化，插件包只带示例 config.example.toml，不含任何真实端点或模型名：
+## 平台
 
-1. 侧栏页面或插件设置 freefallConfig 填配置文件绝对路径（推荐，多机各配各的）。
-2. 或放到 Freefall 官方路径 ~/.config/freefall/config.toml。
-3. 都没有时 submit 报清晰错误；live/drive 路径不受影响，无需配置。
-
-配置里的 [adapter] 校验表锁定 endpoint/provider/effort/decider/stt，适配器运行时拒绝任何与
-校验表不符的配置，防止把画面和输入发给错误的服务。
+- Windows x64 已验证双屏、前台输入、窗口核对和本地适配器连接。
+- macOS 提供 Quartz 连续控制路径，未实机验证，需屏幕录制与辅助功能权限。窗口枚举、PID 与 HWND 检查、单应用后台任务仅限 Windows。
+- Linux 缺少所需输入后端，启动时明确提示不可用。
 
 ## Freefall 版本兼容
 
@@ -88,6 +95,9 @@
       windows.ts        Win32 窗口枚举与 PowerShell 截图
       page/             侧栏设置页 UI（IIFE 打包）
       driver.py         live/drive 驱动（跑在 Freefall 内置 Python 里）
+      live_media.py     局部截图与 GIF 录制
+      live_windows.py   Windows 窗口枚举和前台状态
+      live_target.py    Windows 输入目标检查
       adapter.py        submit 适配器（MCP server + 一次性 vision 客户端）
 
 依赖方向：entries 引用 config 和 backend，config 不依赖任何引擎，backend 只引用核心模块。
@@ -96,9 +106,14 @@
 
     npm install
     npm run check                    # typecheck + build（产物 dist/plugin/ + dist/*.zip）
+    npm run test:host                # 隔离配置、宿主命令和后台适配器连接
+    npm run test:windows             # 两个测试窗口交替操作，真实前台输入
+    npm run test:displays            # 两个显示器，真实前台输入
+    npm run benchmark                # 窗口定位、启动、观察和模拟批次计时
     npm run test:control             # submit 路径回归（真实窗口控制，需要 .NET Framework）
     node scripts/verify-adapter.mjs  # submit 适配器连接回归
-    node scripts/verify-live.mjs     # live/drive 端到端（真实移动鼠标）
+    npm run test:live                # 帧号、模拟操作、区域截图、录制、进程检查
+    npm run test:drive               # Windows 独立测试窗口，真实键鼠输入和拒绝确认后的恢复
     node scripts/verify-pages.mjs    # 侧栏设置页协议回归（无需 UI）
 
 ## 发布
