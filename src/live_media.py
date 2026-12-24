@@ -3,7 +3,9 @@ import base64
 import io
 import tempfile
 import threading
+import sys
 import time
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import mss
@@ -21,9 +23,43 @@ def region_box(geometry, region):
                 height=round((y + h) * sy) - round(y * sy))
 
 
-def grab(sct, box):
+def protected_grab(sct, box):
+    if sys.platform != 'win32':
+        return sct.grab(box)
+    from live_windows import private_rects
+    masks = private_rects(box)
     shot = sct.grab(box)
+    masks.update(private_rects(box))
+    if masks:
+        if shot.size != (box['width'], box['height']) or not isinstance(shot.raw, bytearray):
+            raise RuntimeError('Cannot mask capture')
+        stride = 4 * box['width']
+        for left, top, right, bottom in masks:
+            row = b'\0\0\0\xff' * (right - left)
+            for y in range(top, bottom):
+                start = y * stride + 4 * left
+                shot.raw[start:start + len(row)] = row
+    return shot
+
+
+def grab(sct, box):
+    shot = protected_grab(sct, box)
     return Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
+
+
+@contextmanager
+def _media_file(suffix):
+    file = tempfile.NamedTemporaryFile(prefix="freefall-", suffix=suffix, delete=False)
+    try:
+        yield file
+        file.close()
+    except BaseException:
+        # Release the Windows handle before unlinking and preserve the first error.
+        with suppress(Exception):
+            file.close()
+        with suppress(OSError):
+            Path(file.name).unlink(missing_ok=True)
+        raise
 
 
 class LiveMedia:
@@ -49,9 +85,10 @@ class LiveMedia:
         image.save(buf, "PNG")
         result = dict(region=region, pixels=box, geometry=geometry)
         if save:
-            with tempfile.NamedTemporaryFile(prefix="freefall-", suffix=".png", delete=False) as file:
-                file.write(buf.getvalue())
-                result["path"] = file.name
+            with _media_file(".png") as file:
+                if file.write(buf.getvalue()) != buf.tell():
+                    raise OSError("Incomplete PNG write")
+            result["path"] = file.name
         else:
             if buf.tell() > 3_000_000:
                 raise ValueError("Image too large for MCP. Use save=true or a smaller region.")
@@ -106,14 +143,9 @@ class LiveMedia:
                 return
             self.state.update(state="encoding")
             durations = [max(10, round((b - a) * 100) * 10) for a, b in zip(times, times[1:])]
-            with tempfile.NamedTemporaryFile(prefix="freefall-", suffix=".gif", delete=False) as file:
-                try:
-                    frames[0].save(file, format="GIF", save_all=True, append_images=frames[1:],
-                                   duration=durations, loop=0, optimize=False)
-                except Exception:
-                    file.close()
-                    Path(file.name).unlink(missing_ok=True)
-                    raise
+            with _media_file(".gif") as file:
+                frames[0].save(file, format="GIF", save_all=True, append_images=frames[1:],
+                               duration=durations, loop=0, optimize=False)
             self.state.update(state="done", path=file.name, durationMs=sum(durations))
         except Exception as exc:
             self.state.update(state="error", error=str(exc)[:160])

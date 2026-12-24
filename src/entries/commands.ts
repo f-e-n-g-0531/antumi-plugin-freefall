@@ -1,10 +1,16 @@
 import { PluginError } from '@antumi/plugin-sdk'
-import { listWindows } from '../windows.js'
 import { captureToDataDir } from '../backend/screenshot.js'
-import { adapterFor, liveSession, notice } from './runtime.js'
+import { listWindows } from '../windows.js'
+import { adapterFor, notice } from './runtime.js'
 import { windowsSummary } from './format.js'
 
 type CommandCtx = Parameters<typeof adapterFor>[0]
+
+function requiresMcp(tool: string) {
+  return async () => {
+    throw new PluginError(`宿主命令每次使用独立进程。请在同一 freefall_control MCP 会话中调用 ${tool}。`)
+  }
+}
 
 /** Freefall plugin commands, ids match manifest contributes.commands. */
 export const commands = {
@@ -14,73 +20,29 @@ export const commands = {
       return wins.length ? windowsSummary(wins) : '未发现窗口'
     })
   },
-  async listTasks(_args: unknown, ctx: CommandCtx) {
-    const tasks = await (await adapterFor(ctx)).tasks()
-    return { notice: tasks.length ? JSON.stringify(tasks).slice(0, 500) : '当前插件会话没有任务' }
-  },
+  listTasks: requiresMcp('tasks'),
   async startFreefall(_args: unknown, ctx: CommandCtx) {
-    return notice(async () => (await adapterFor(ctx)).start())
+    return notice(async () => {
+      const desktop = await adapterFor(ctx)
+      try {
+        await desktop.start()
+        return `Freefall ${desktop.connectedVersion} 本地适配器连接诊断通过${desktop.diagnostic}。持续任务请在同一 freefall_control MCP 会话中调用 start 或 submit。`
+      } finally {
+        await desktop.stop()
+      }
+    })
   },
-  async stopFreefall(_args: unknown, ctx: CommandCtx) {
-    return notice(async () => (await adapterFor(ctx)).stop())
-  },
-  async runTask(args: any, ctx: CommandCtx) {
-    return notice(async () => JSON.stringify(await (await adapterFor(ctx)).submit(args?.params)))
-  },
-  async taskStatus(args: any, ctx: CommandCtx) {
-    return notice(async () => JSON.stringify((await adapterFor(ctx)).status(Number(args?.params?.id))))
-  },
+  stopFreefall: requiresMcp('stop'),
+  runTask: requiresMcp('submit'),
+  taskStatus: requiresMcp('status'),
   async capture(_args: unknown, ctx: { dataDir: string }) {
     return notice(() => captureToDataDir(ctx.dataDir))
   },
-  async liveStart(_args: unknown, ctx: CommandCtx) {
-    return notice(async () => liveSession((await adapterFor(ctx)).exe).start())
-  },
-  async liveStop() {
-    return notice(() => liveSession().stop())
-  },
-  async liveStatus() {
-    return notice(async () => JSON.stringify(liveSession().status()))
-  },
-  async liveAct(args: any) {
-    return notice(async () => {
-      const raw = args?.params?.lines
-      const lines = Array.isArray(raw) ? raw.map(String) : []
-      if (!lines.length) throw new PluginError('lines 必须是非空字符串数组')
-      const mode = args?.params?.mode == null ? undefined : (String(args.params.mode) as 'dry-run' | 'background' | 'drive')
-      return JSON.stringify(await liveSession().act(lines, mode, args?.params?.settleMs, args?.params?.targetPid, args?.params?.targetHwnd))
-    })
-  },
-  async liveMode(args: any) {
-    return notice(async () => {
-      const mode = String(args?.params?.mode || '')
-      if (!['dry-run', 'drive'].includes(mode)) throw new PluginError('mode 必须是 dry-run 或 drive，后台用单应用任务')
-      return JSON.stringify(await liveSession().setMode(mode as 'dry-run' | 'background' | 'drive'))
-    })
-  },
-  async liveObserve() {
-    return notice(async () => {
-      const value: any = await liveSession().observe()
-      return JSON.stringify({
-        mode: value?.mode,
-        label: value?.label,
-        frameSeq: value?.seq,
-        geometry: value?.geometry,
-        jpegLength: value?.jpegLength ?? 0,
-      })
-    })
-  },
-  async liveFrame() {
-    return notice(async () => {
-      const value: any = await liveSession().observe()
-      return JSON.stringify({
-        mode: value?.mode,
-        label: value?.label,
-        frameSeq: value?.seq,
-        geometry: value?.geometry,
-        jpegLength: value?.jpegLength ?? 0,
-        note: '图像内容走 MCP 工具 liveFrame，命令通道只回元数据',
-      })
-    })
-  },
+  liveStart: requiresMcp('liveStart'),
+  liveStop: requiresMcp('liveStop'),
+  liveStatus: requiresMcp('liveStatus'),
+  liveAct: requiresMcp('liveAct'),
+  liveMode: requiresMcp('liveMode'),
+  liveObserve: requiresMcp('liveObserve'),
+  liveFrame: requiresMcp('liveFrame'),
 }

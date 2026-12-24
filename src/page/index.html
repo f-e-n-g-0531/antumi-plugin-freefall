@@ -9,26 +9,27 @@
 <body>
   <main class="wrap">
     <h1>Freefall 桌面控制</h1>
-    <p class="desc">保存时将三个字段写入 Antumi 和当前系统用户的 ~/.config/freefall/antumi-settings.json，供新启动的 MCP 服务读取。请勿填入密钥。测试连接仅检查 Windows 后台适配器，不保存配置。</p>
+    <p class="desc">保存时将三个字段写入 Antumi 和当前系统用户的 ~/.config/freefall/antumi-settings.json，供新启动的 MCP 服务读取。请勿填入密钥。测试连接检查 Windows 后台适配器和本地 TOML，不验证凭据或调用模型，也不保存配置。</p>
     <div class="field">
       <label for="freefallExe">freefall 可执行文件或安装目录</label>
-      <input id="freefallExe" class="mono" spellcheck="false" placeholder="留空自动查找 Scoop / Program Files" />
-      <p class="hint">窗口定位、连续键鼠操作和后台任务共用。请仅指定可信的 Freefall 0.3.0 安装目录或客户端绝对路径。</p>
+      <input id="freefallExe" class="mono" spellcheck="false" placeholder="留空自动查找 Scoop / Program Files" disabled />
+      <p class="hint">窗口定位、连续键鼠操作和后台任务共用。请仅指定可信的 Freefall 0.3.0 或 0.3.1 安装目录或客户端绝对路径。</p>
     </div>
     <div class="field">
       <label for="freefallConfig">适配器配置文件路径</label>
-      <input id="freefallConfig" class="mono" spellcheck="false" placeholder="留空用 ~/.config/freefall/config.toml" />
+      <input id="freefallConfig" class="mono" spellcheck="false" placeholder="留空用 ~/.config/freefall/config.toml" disabled />
       <p class="hint">submit 任务的 provider / 端点 / 校验表配置。示例见插件包 config.example.toml。</p>
     </div>
     <div class="field">
       <label for="freefallEndpoint">模型服务端点</label>
-      <input id="freefallEndpoint" class="mono" spellcheck="false" placeholder="https://your-endpoint.example.com" />
+      <input id="freefallEndpoint" class="mono" spellcheck="false" placeholder="https://your-endpoint.example.com" disabled />
       <p class="hint">https 地址，需与配置文件里的 endpoint 一致。示例仅为格式演示。</p>
     </div>
     <div class="actions">
-      <button id="save">保存</button>
-      <button id="test" class="secondary">测试连接</button>
-      <span id="msg" class="msg"></span>
+      <button id="save" disabled>保存</button>
+      <button id="test" class="secondary" disabled>测试连接</button>
+      <button id="retry" class="secondary" hidden>重试加载</button>
+      <span id="msg" class="msg" role="status">正在加载设置…</span>
     </div>
   </main>
 </body>

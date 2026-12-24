@@ -1,11 +1,9 @@
 import { PluginError } from '@antumi/plugin-sdk'
 import { Desktop } from '../freefall.js'
-import { LiveDrive } from '../live.js'
 import { resolveEffective, type ResolvedContext } from '../config/store.js'
 
-/** Process-wide engines; each command process handles few calls. */
+/** Adapters scoped to this host process. */
 const adapters = new Map<string, Desktop>()
-let live: LiveDrive | undefined
 
 /** One submit-path engine per configuration identity per process. */
 export async function adapterFor(ctx: ResolvedContext): Promise<Desktop> {
@@ -25,14 +23,8 @@ export function forgetAdapters(): void {
   adapters.clear()
 }
 
-export function liveSession(exe?: string): LiveDrive {
-  return (live ??= new LiveDrive(exe))
-}
-
 export function stopAll(): void {
   forgetAdapters()
-  void live?.stop()
-  live = undefined
 }
 
 /** Wrap a backend call into a bounded command notice result. */

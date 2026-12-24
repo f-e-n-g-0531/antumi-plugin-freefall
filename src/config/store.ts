@@ -37,12 +37,13 @@ const normalize = (value: unknown): ConfigValue => {
  * Honor legacy fields if supplied by the host.
  */
 export async function loadForPage(ctx: { settings: SettingsLike; host: { storage: StorageLike } }): Promise<ConfigValue> {
-  const saved = normalize(await ctx.host.storage.get(STORE_KEY))
-  const declared = normalize(ctx.settings)
+  const saved = (await ctx.host.storage.get(STORE_KEY) ?? {}) as SettingsLike
+  const field = (key: keyof ConfigValue) =>
+    Object.hasOwn(saved, key) && typeof saved[key] === 'string' ? text(saved[key]) : text(ctx.settings?.[key])
   return {
-    freefallExe: saved.freefallExe || declared.freefallExe,
-    freefallConfig: saved.freefallConfig || declared.freefallConfig,
-    freefallEndpoint: saved.freefallEndpoint || declared.freefallEndpoint,
+    freefallExe: field('freefallExe'),
+    freefallConfig: field('freefallConfig'),
+    freefallEndpoint: field('freefallEndpoint'),
   }
 }
 

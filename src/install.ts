@@ -7,6 +7,7 @@ import path from 'node:path'
 import os from 'node:os'
 
 const execute = promisify(execFile)
+export const SUPPORTED_FREEFALL_VERSIONS: readonly string[] = ['0.3.0', '0.3.1']
 
 const LINUX_MESSAGE =
   'Linux 暂不支持：Freefall 的 Linux 客户端没有 brain 内置输入后端，插件无法注入输入。支持 Windows 与 macOS。'
@@ -44,7 +45,7 @@ export function installation(exe?: string) {
   if (!root)
     throw Error(
       process.platform === 'win32'
-        ? '未找到 Freefall Windows 0.3.0 客户端'
+        ? '未找到 Freefall Windows 客户端'
         : '未找到 Freefall macOS 客户端（默认找 /Applications/Freefall.app/Contents，可用 freefallExe 设置指定安装目录）',
     )
   const winPython = path.join(root, 'brain/python/python.exe')
@@ -58,10 +59,10 @@ export function installation(exe?: string) {
   const site = existsSync(siteWin) ? siteWin : siteMac
   const lib = path.join(site, 'freefall/__init__.py')
   const version = existsSync(lib)
-    ? readFileSync(lib, 'utf8').match(/^__version__\s*=\s*["']([^"']+)/m)?.[1]
+    ? readFileSync(lib, 'utf8').match(/^__version__[ \t]*=[ \t]*(["'])([^"'\r\n]+)\1[ \t]*(?:#.*)?$/m)?.[2]
     : undefined
-  if (version !== '0.3.0')
-    throw Error('检测到 Freefall ' + (version || '未知版本') + '，本插件仅验证了 0.3.0')
+  if (!version || !SUPPORTED_FREEFALL_VERSIONS.includes(version))
+    throw Error(`检测到 Freefall ${version || '未知版本'}，本插件仅支持 ${SUPPORTED_FREEFALL_VERSIONS.join('、')}`)
   return { python, site, bridge, version, root }
 }
 

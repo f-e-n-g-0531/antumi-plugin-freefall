@@ -1,12 +1,12 @@
 {
   "id": "freefall.desktop",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "name": "Freefall 桌面控制",
-  "description": "让助手通过常驻会话跨窗口、跨显示器连续操作键鼠，按需查看操作结果。Windows 支持进程和窗口核对、单应用后台任务。要求 Freefall 0.3.0。已验证 Windows x64，macOS 待实机验证，Linux 不可用。",
+  "description": "让助手通过常驻会话跨窗口、跨显示器连续操作键鼠，按需查看操作结果。Windows 支持进程和窗口核对、单应用后台任务。Windows x64 支持 Freefall 0.3.0 和 0.3.1。macOS 待实机验证，Linux 不可用。",
   "translations": {
     "en": {
       "name": "Freefall desktop control",
-      "description": "Control the desktop across windows and displays with a persistent input session. Windows offers PID and window checks and single-app background tasks. Requires Freefall 0.3.0. Tested on Windows x64. macOS unverified. Linux unavailable."
+      "description": "Control the desktop across windows and displays with a persistent input session. Windows offers PID and window checks and single-app background tasks. Supports Freefall 0.3.0 and 0.3.1 on Windows x64. macOS unverified. Linux unavailable."
     }
   },
   "engines": {

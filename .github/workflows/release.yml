@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: freefall-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -40,9 +44,142 @@ jobs:
           fi
           sha256sum "$ZIP" > "$ZIP.sha256"
           echo "ZIP_PATH=$ZIP" >> "$GITHUB_ENV"
-      - name: Create release and upload zip
+      - name: Verify draft assets before publishing
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" "$ZIP_PATH" "$ZIP_PATH.sha256"
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises'
+          import { createHash } from 'node:crypto'
+
+          // The offline regression runs this function with an in-memory API.
+          async function publish({ api, tag, sha, run, path, zip, checksum }) {
+            const check = (condition, message) => {
+              if (!condition) throw new Error(message)
+            }
+            const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+            check(tag && /^[a-f0-9]{40}$/.test(sha) && /^\d+$/.test(run), 'Invalid release context')
+            check(zip.length && checksum.equals(Buffer.from(hash(zip) + '  ' + path + '\n')), 'Invalid local checksum')
+            const name = path.split('/').pop()
+            const files = new Map([[name, zip], [name + '.sha256', checksum]])
+            const marker = '<!-- freefall-release run=' + run + ' sha=' + sha + ' -->'
+
+            async function verifyTag() {
+              let { object } = await api('GET', '/git/ref/tags/' + encodeURIComponent(tag))
+              for (let depth = 0; object.type === 'tag' && depth < 10; depth++) {
+                object = (await api('GET', '/git/tags/' + object.sha)).object
+              }
+              check(object.type === 'commit' && object.sha === sha, 'Tag does not point to this commit')
+            }
+
+            async function list(endpoint) {
+              const items = []
+              for (let page = 1; ; page++) {
+                const batch = await api('GET', endpoint + '?per_page=100&page=' + page)
+                check(Array.isArray(batch), 'Invalid listing')
+                items.push(...batch)
+                if (batch.length < 100) return items
+              }
+            }
+
+            await verifyTag()
+            const matches = (await list('/releases')).filter(item => item.tag_name === tag)
+            check(matches.length <= 1, 'Ambiguous releases for this tag')
+            const release = matches[0] ?? await api('POST', '/releases', {
+              tag_name: tag, target_commitish: sha, name: tag, draft: true,
+              body: marker, generate_release_notes: true,
+            })
+            check(Number.isSafeInteger(release.id), 'Invalid release ID')
+            const endpoint = '/releases/' + release.id
+
+            function verifyRelease(item, draft) {
+              check(item.id === release.id && item.tag_name === tag && item.target_commitish === sha &&
+                item.prerelease === false && item.draft === draft, 'Unexpected release identity or state')
+              if (draft) {
+                check(item.published_at === null && item.name === tag &&
+                  item.body?.split('\n')[0].trim() === marker, 'Unrelated draft')
+              } else {
+                check(item.published_at, 'Missing publication timestamp')
+              }
+            }
+
+            async function assets() {
+              const items = await list(endpoint + '/assets')
+              const byName = new Map(items.map(item => [item.name, item]))
+              check(byName.size === items.length && items.every(item =>
+                files.has(item.name) && Number.isSafeInteger(item.id)), 'Unexpected or duplicate assets')
+              return byName
+            }
+
+            async function identical(item, bytes) {
+              if (item?.state !== 'uploaded' || item.size !== bytes.length) return false
+              if (item.digest != null && item.digest !== 'sha256:' + hash(bytes)) return false
+              const remote = await api('GET', '/releases/assets/' + item.id, undefined, 'download')
+              return bytes.equals(remote)
+            }
+
+            async function verifyAssets() {
+              const current = await assets()
+              for (const [filename, bytes] of files) {
+                check(await identical(current.get(filename), bytes), 'Asset verification failed: ' + filename)
+              }
+            }
+
+            if (matches.length && release.draft === false) {
+              verifyRelease(await api('GET', endpoint), false)
+              await verifyAssets()
+              await verifyTag()
+              return 'Already published with identical assets'
+            }
+
+            async function verifyDraft() {
+              await verifyTag()
+              verifyRelease(await api('GET', endpoint), true)
+            }
+
+            await verifyDraft()
+            const current = await assets()
+            for (const [filename, bytes] of files) {
+              const item = current.get(filename)
+              if (await identical(item, bytes)) continue
+              // A rebuild can change ZIP timestamps. Replace only stale assets in this run's draft.
+              if (item) {
+                await verifyDraft()
+                await api('DELETE', '/releases/assets/' + item.id)
+              }
+              await verifyDraft()
+              await api('POST', endpoint + '/assets?name=' + encodeURIComponent(filename), bytes, 'upload')
+            }
+            await verifyAssets()
+            await verifyDraft()
+            verifyRelease(await api('PATCH', endpoint, { draft: false }), false)
+            return 'Published verified release'
+          }
+
+          // Production transport
+          async function api(method, endpoint, data, mode) {
+            const host = mode === 'upload' ? 'uploads.github.com' : 'api.github.com'
+            const response = await fetch('https://' + host + '/repos/' + process.env.GITHUB_REPOSITORY + endpoint, {
+              method,
+              redirect: mode === 'download' ? 'follow' : 'error',
+              headers: {
+                Authorization: 'Bearer ' + process.env.GH_TOKEN,
+                Accept: mode === 'download' ? 'application/octet-stream' : 'application/vnd.github+json',
+                'Content-Type': mode === 'upload' ? 'application/octet-stream' : 'application/json',
+                'X-GitHub-Api-Version': '2022-11-28',
+              },
+              body: mode === 'upload' ? data : JSON.stringify(data),
+            })
+            if (!response.ok) throw new Error(method + ' ' + endpoint + ' failed with HTTP ' + response.status)
+            if (response.status === 204) return
+            if (mode === 'download') return Buffer.from(await response.arrayBuffer())
+            return response.json()
+          }
+
+          const path = process.env.ZIP_PATH
+          console.log(await publish({
+            api, path, tag: process.env.GITHUB_REF_NAME, sha: process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
+            zip: await readFile(path), checksum: await readFile(path + '.sha256'),
+          }))
+          NODE
